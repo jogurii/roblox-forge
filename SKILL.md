@@ -1,0 +1,115 @@
+---
+name: roblox-forge
+description: >-
+  Roblox asset and production pipeline plus the build plan for a whole game. Local CLI makes UI icons,
+  thumbnails, VFX textures, flipbooks and meshes, sound effects, image-to-3D meshes, auto-rigs and
+  animations, brick-built creatures from part lists, uploads them through Open Cloud, and exports drop-in Luau modules (cross-platform UI kit,
+  VFX, pacing, phone/tablet/console/desktop UI audit, playtest bot). Also routes each step to the right
+  Roblox skill or Studio tool. Use when making or importing Roblox assets, polishing a game for every
+  device, deconstructing a reference video, or planning a new game or a big upgrade. Not for one script
+  fix or one domain question: load that domain skill (roblox-gui, roblox-data, roblox-networking...) directly.
+---
+
+# RobloxForge
+
+Forge owns three things: the **asset pipeline** (`scripts/forge_cli.py`), the **Forge Luau modules**, and the
+**build plan** below. Everything else is owned by a domain skill or a Studio tool: see
+[references/skill_orchestration.md](references/skill_orchestration.md) and load the owner instead of
+improvising engine rules. When forge's summaries and a domain skill disagree, the domain skill wins.
+
+## Before you start
+
+- **Studio:** call `list_roblox_studios`, pass its `studio_id` on every call, and check `get_studio_state`
+  before editing. Follow `roblox-studio-workflow` for how to edit and prove changes.
+- **CLI:** `python <skill-dir>/scripts/forge_cli.py doctor` on a new device. Use the Python that has
+  `requirements.txt` installed and **no `-I` flag** (isolated mode hides the packages). Every command
+  prints JSON: read it. All 26 commands and their arguments: [references/cli_commands.md](references/cli_commands.md).
+- **Blender:** not needed. The CLI runs Blender headless for rigging, decimation, FBX export and 3D icon
+  renders. Use `blender-mcp` only for hand edits in a live Blender window.
+- **Uploads publish to the user's Roblox account.** Confirm before the first upload in a session, and never
+  read or print `~/.roblox_forge/.env`.
+- **Style:** if the project names a style profile (`references/styles/*.md`), follow it. Otherwise don't
+  copy another game's look; derive the style from the user's reference (Phase 1).
+
+## Build plan
+
+Run the phases that apply. For an existing game, inventory first (`search_game_tree`, `script_grep`,
+`get_console_output`) and never break working saves or progression.
+
+### Phase 1: Reference and blueprint
+- Get the reference: attached images/clips, or a video link via the `yt-dlp` skill (ask first).
+- Measure it with `kinearc` (timing, cuts, HUD proportions, palette, audio mix) and write the numbers down
+  as the project's style profile. See [references/reference_driven_workflow.md](references/reference_driven_workflow.md).
+- Design the first minute and the core loop with `roblox-game-design` + `roblox-player-psychology`;
+  forge's genre patterns are in [references/viral_blueprint.md](references/viral_blueprint.md).
+- Plan desktop, phone and console UI from the start, not as an afterthought.
+
+### Phase 2: World and systems
+- Map layout, scale, sightlines and prop variation: [references/map_building.md](references/map_building.md)
+  with `roblox-building` and `roblox-lighting`.
+- Architecture, saves, remotes and economy: `roblox-architecture`, `roblox-data`, `roblox-networking`,
+  `roblox-security`, `roblox-simulator-economy`. Forge-only patterns (offline progress, steal/trade locks,
+  poly budgets): [references/production_systems.md](references/production_systems.md).
+
+### Phase 3: Assets
+Go down the sourcing ladder and stop at the first good result
+([references/asset_sourcing.md](references/asset_sourcing.md)):
+
+1. **Reuse:** `search_asset` then `insert_asset` (inspect scripts inside before running anything).
+2. **Generate in Studio:** `generate_mesh`, `generate_texture`, `generate_material`,
+   `generate_procedural_model`, `generate_scene`, `generate_animation`, `generate_avatar` (use `async` for long jobs).
+3. **Local AI (Tier 2):** `image-to-3d`, `rig-mesh` (decimate to `<= 8,000` tris and rig), `text-to-motion`, `sfx --mode tier2` (AudioGen weights are CC-BY-NC 4.0: non-commercial, so prototypes only).
+4. **Code (Tier 1):** stud/voxel Parts + `Motor6D`, `vfx-tex`, `vfx-flipbook`, `vfx-mesh`, `sfx --preset`, `luau-anims`.
+
+**Creatures, pets and mounts in the brick-built look** (chunky blocks, panel insets, studs, Neon accents) skip the
+ladder: design them as part lists and build them from Parts with `scripts/creatures/`
+([references/brick_creatures.md](references/brick_creatures.md)). Smooth AI meshes read as vinyl toys, and
+voxelising them gives blobs.
+
+```powershell
+python <skill-dir>/scripts/forge_cli.py image-to-3d concept.png assets/rigs/ --name HeroBoss --quality hero --rig boss_titan
+python <skill-dir>/scripts/forge_cli.py rig-mesh assets/rigs/mesh.glb assets/rigs/ --name Creature --rig quadruped --anim walk
+python <skill-dir>/scripts/forge_cli.py sfx assets/sfx/slam.ogg --prompt "heavy timber club smash" --mode auto
+```
+
+Bring FBX files into Studio with Studio's `rbx-import-asset` skill, or `upload --asset-type Model` then `insert_asset`.
+
+### Phase 4: UI, icons and packaging
+- UI rules come from `roblox-gui` and `roblox-input`. Forge adds the drop-in kit:
+  `forge_cli.py ui-luau --out <path>/ForgeUI.luau`.
+- Icons: art on solid white `#FFFFFF` or magenta `#FF00FF` (never dark behind dark outlines), then
+  `icon raw.png out.png --size 512 --bg-mode auto --no-grabcut`. Thumbnails: `thumbnail raw.png out.png`.
+  Game icon or logo concept: `logo-design` skill. Specs: [references/icon_and_thumbnail_specs.md](references/icon_and_thumbnail_specs.md).
+- Upload and record IDs: `asset-to-studio assets/icons --out <path>/AssetManifest.luau`
+  (resolves Decal IDs to Image IDs).
+
+### Phase 5: Feel, VFX and audio
+- Effects code: `roblox-animation-vfx`; impact feel: `game-feel`; mix: `roblox-audio`.
+- Forge adds auras, mutations and multi-beat abilities ([references/vfx_auras_and_abilities.md](references/vfx_auras_and_abilities.md)),
+  the `ForgeVFX` controller (`vfx-luau`) and `ForgePacing` (`pacing-luau`: screen veils, bobbing, sway, ambience).
+- Keep effects client-side, distance-culled and pooled; give attacks a readable wind-up before impact.
+
+### Phase 6: Prove it
+Follow `roblox-studio-workflow`'s verification ladder and report what ran and what didn't. Forge adds:
+- `ForgeCompatAudit` (`compat-luau`): UI score across Phone, Tablet, Console and Desktop.
+- `ForgePlaytestBot` (`playtest-bot`): cycles every modal, drawer and menu, including gamepad focus.
+- Studio skills: `rbx-device-simulator-lua` (device screenshots), `rbx-unit-test`, `rbx-debug`,
+  `rbx-perf-profiling`, `rbx-luau-heap-profiling`, `rbx-scene-analysis`, `rbx-network-simulator`.
+- Before publishing: `roblox-publish-checklist`. Return Studio to Edit mode when done.
+
+## Reference files
+
+| File | Use for |
+|---|---|
+| [cli_commands.md](references/cli_commands.md) | Every CLI command and argument |
+| [asset_sourcing.md](references/asset_sourcing.md) | Reuse vs Studio generation vs local AI vs code |
+| [brick_creatures.md](references/brick_creatures.md) | Brick-built creatures: spec format, render, Parts builder |
+| [skill_orchestration.md](references/skill_orchestration.md) | Which skill or tool owns each step |
+| [reference_driven_workflow.md](references/reference_driven_workflow.md) | Turning a reference into measured targets |
+| [viral_blueprint.md](references/viral_blueprint.md) | Genre patterns, default timings, device targets |
+| [map_building.md](references/map_building.md) | Greybox, sightlines, modular placement |
+| [production_systems.md](references/production_systems.md) | Poly budgets, offline progress, steal/trade locks |
+| [icon_and_thumbnail_specs.md](references/icon_and_thumbnail_specs.md) | Icon, thumbnail and HUD icon specs |
+| [vfx_auras_and_abilities.md](references/vfx_auras_and_abilities.md) | Auras, mutations, ability beats |
+| [tier2_local_ai_guide.md](references/tier2_local_ai_guide.md) | Installing and running the local AI models |
+| [styles/](references/styles/) | Per-project style profiles (e.g. `bright-simulator-hud.md`) |

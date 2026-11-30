@@ -1,0 +1,403 @@
+#!/usr/bin/env python3
+"""
+forge_cli.py — Unified CLI for RobloxForge (local zero-credit toolkit).
+
+Usage:
+  python scripts/forge_cli.py doctor
+  python scripts/forge_cli.py icon raw.png out_icon.png --size 512 --outline 6 --shadow
+  python scripts/forge_cli.py flipbook ./frames_dir out_sheet.png --grid 4 --size 1024
+  python scripts/forge_cli.py thumbnail raw_thumb.png out_thumb.png
+  python scripts/forge_cli.py upload out_icon.png --name "ShopIcon"
+  python scripts/forge_cli.py registry
+  python scripts/forge_cli.py blender-rig WarHyena --rig quadruped --anim walk --out-script ./rig.py
+  python scripts/forge_cli.py luau-anims --out ./ForgeAnimations.luau
+  python scripts/forge_cli.py playtest-bot --out ./ForgePlaytestBot.luau
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+FORGE_DIR = Path(__file__).resolve().parent
+if str(FORGE_DIR) not in sys.path:
+    sys.path.insert(0, str(FORGE_DIR))
+
+import ai_local_bridge
+import blender_rig_forge
+import compat_forge
+import icon_forge
+import luau_keyframe_forge
+import open_cloud_uploader
+import sfx_forge
+import ui_forge
+import vfx_forge
+
+
+def run_doctor() -> dict:
+    deps = {}
+    for mod in ("PIL", "cv2", "numpy", "scipy", "requests", "mcp"):
+        try:
+            __import__(mod)
+            deps[mod] = True
+        except Exception:
+            deps[mod] = False
+
+    creds = open_cloud_uploader.get_credentials()
+    reg = open_cloud_uploader.load_registry()
+    tier2 = ai_local_bridge.check_tier2_status()
+    return {
+        "toolkit": "RobloxForge v2.0 (Universal Mixed Tier 1 + Tier 2 Toolkit)",
+        "scripts_dir": str(FORGE_DIR),
+        "cwd": str(Path.cwd()),
+        "python_deps": deps,
+        "all_tier1_deps_ok": all(deps.values()),
+        "ffmpeg_found": sfx_forge._find_ffmpeg() is not None,
+        "open_cloud_configured": bool(creds["api_key"] and (creds["user_id"] or creds["group_id"])),
+        "open_cloud_registry": str(open_cloud_uploader.REGISTRY_PATH),
+        "cached_assets_count": len(reg.get("assets", {})),
+        "blender_runner": ai_local_bridge.find_blender_runner(),
+        "kinearc": ai_local_bridge.find_kinearc_scripts(),
+        "tier2_local_ai": tier2,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="forge_cli.py", description="RobloxForge Local Zero-Credit Asset & Rig CLI")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("doctor", help="Check Python deps, Open Cloud config, and local asset cache")
+    sub.add_parser("registry", help="List all cached uploaded Roblox asset IDs")
+
+    p_icon = sub.add_parser("icon", help="Remove background, trim, outline & export Roblox UI icon PNG")
+    p_icon.add_argument("input")
+    p_icon.add_argument("output")
+    p_icon.add_argument("--size", type=int, default=512)
+    p_icon.add_argument("--padding", type=float, default=0.09)
+    p_icon.add_argument("--no-bg-remove", action="store_true")
+    p_icon.add_argument("--tolerance", type=float, default=24.0)
+    p_icon.add_argument("--no-grabcut", action="store_true")
+    p_icon.add_argument("--bg-mode", choices=["auto", "flood", "chroma", "grabcut", "ai"], default="auto")
+    p_icon.add_argument("--outline", type=int, default=0)
+    p_icon.add_argument("--outline-color", default="#10121a")
+    p_icon.add_argument("--shadow", action="store_true")
+    p_icon.add_argument("--punch-holes", action="store_true", help="Punch enclosed background holes (e.g. basket handles)")
+
+    p_flip = sub.add_parser("flipbook", help="Pack VFX frames into Roblox ParticleEmitter Flipbook sprite sheet")
+    p_flip.add_argument("input_dir")
+    p_flip.add_argument("output")
+    p_flip.add_argument("--grid", type=int, default=4, choices=[2, 4, 8])
+    p_flip.add_argument("--size", type=int, default=1024)
+    p_flip.add_argument("--remove-bg", action="store_true")
+
+    p_thumb = sub.add_parser("thumbnail", help="Crop & color-grade 16:9 Roblox Game Thumbnail (1920x1080)")
+    p_thumb.add_argument("input")
+    p_thumb.add_argument("output")
+    p_thumb.add_argument("--width", type=int, default=1920)
+    p_thumb.add_argument("--height", type=int, default=1080)
+
+    p_util = sub.add_parser("icon-utility", help="Generate supersampled transparent white CoreUI-style glyphs (bag, gear, shop_basket)")
+    p_util.add_argument("preset", choices=["bag", "gear", "shop_basket"])
+    p_util.add_argument("output")
+    p_util.add_argument("--size", type=int, default=256)
+
+    p_up = sub.add_parser("upload", help="Upload PNG/FBX/Audio/RBXMX to Roblox Open Cloud (SHA-256 cached)")
+    p_up.add_argument("file")
+    p_up.add_argument("--name", default=None)
+    p_up.add_argument("--desc", default="Uploaded via RobloxForge local toolkit")
+    p_up.add_argument("--asset-type", choices=["Decal", "Model", "Audio", "Animation"], default=None)
+    p_up.add_argument("--force", action="store_true")
+
+    p_dec = sub.add_parser("resolve-decal", help="Resolve a Roblox Decal ID to its underlying Image ID or rbxthumb")
+    p_dec.add_argument("decal_id")
+
+    p_sfx = sub.add_parser("sfx", help="Generate game SFX (.ogg/.wav/.mp3) using Mixed Tier 1/Tier 2")
+    p_sfx.add_argument("output")
+    p_sfx.add_argument("--preset", choices=sfx_forge.SFX_PRESETS, default=None)
+    p_sfx.add_argument("--prompt", default=None)
+    p_sfx.add_argument("--duration", type=float, default=None)
+    p_sfx.add_argument("--pitch", type=float, default=1.0)
+    p_sfx.add_argument("--mode", choices=["auto", "tier1", "tier2"], default="auto")
+    p_sfx.add_argument("--seed", type=int, default=None)
+
+    p_3d = sub.add_parser("image-to-3d", help="Image-to-3D Mesh with smart TripoSR/Hunyuan3D-2/ZeroGPU/Tier-1 routing")
+    p_3d.add_argument("image")
+    p_3d.add_argument("output_dir")
+    p_3d.add_argument("--name", default="GeneratedModel")
+    p_3d.add_argument("--rig", choices=blender_rig_forge.RIG_PRESETS, default="biped_r15")
+    p_3d.add_argument("--quality", choices=["auto", "fast", "hero"], default="auto", help="fast=TripoSR (props/batch), hero=Hunyuan3D-2mini (bosses/weapons), auto=infer from name/VRAM")
+    p_3d.add_argument("--backend", choices=["auto", "triposr", "hunyuan3d", "zerogpu"], default="auto")
+    p_3d.add_argument("--mode", choices=["auto", "tier1", "tier2"], default="auto")
+
+    p_autorig = sub.add_parser("rig-mesh", help="Auto-rig any .glb/.obj/.fbx mesh using Mixed Tier 2 (UniRig) or Tier 1 Blender auto-fitter")
+    p_autorig.add_argument("mesh")
+    p_autorig.add_argument("output_dir")
+    p_autorig.add_argument("--name", default="RiggedModel")
+    p_autorig.add_argument("--rig", choices=blender_rig_forge.RIG_PRESETS, default="biped_r15")
+    p_autorig.add_argument("--anim", choices=blender_rig_forge.ANIM_PRESETS, default="idle")
+    p_autorig.add_argument("--height", type=float, default=5.5)
+    p_autorig.add_argument("--max-tris", type=int, default=8000, help="Auto-decimate imported 3D meshes down to this triangle budget")
+    p_autorig.add_argument("--mode", choices=["auto", "tier1", "tier2"], default="auto")
+
+    p_t2m = sub.add_parser("text-to-motion", help="Generate animation from text prompt using Mixed Tier 2 (MoMask) or Tier 1 .rbxmx compiler")
+    p_t2m.add_argument("prompt")
+    p_t2m.add_argument("output")
+    p_t2m.add_argument("--name", default="CustomMotion")
+    p_t2m.add_argument("--duration", type=float, default=2.0)
+    p_t2m.add_argument("--spec-json", default=None, help="Optional path to custom multi-joint keyframe JSON spec")
+    p_t2m.add_argument("--mode", choices=["auto", "tier1", "tier2"], default="auto")
+
+    p_rig = sub.add_parser("blender-rig", help="Generate Blender auto-rig + 60fps FBX animation Python script")
+    p_rig.add_argument("asset_name")
+    p_rig.add_argument("--rig", choices=blender_rig_forge.RIG_PRESETS, default="biped_r15")
+    p_rig.add_argument("--anim", choices=blender_rig_forge.ANIM_PRESETS, default="idle")
+    p_rig.add_argument("--export-dir", default="./assets/rigs")
+    p_rig.add_argument("--proxy-mesh", action="store_true")
+    p_rig.add_argument("--render-icon", default=None)
+    p_rig.add_argument("--height", type=float, default=5.5)
+    p_rig.add_argument("--out-script", default=None)
+
+    p_anim = sub.add_parser("luau-anims", help="Export zero-upload ForgeAnimations KeyframeSequence Luau module")
+    p_anim.add_argument("--out", default=None)
+
+    p_rbxmx = sub.add_parser("export-anim-rbxmx", help="Export built-in R15 animation preset as .rbxmx XML for Open Cloud Animation upload")
+    p_rbxmx.add_argument("preset", choices=list(luau_keyframe_forge.PY_ANIM_PRESETS.keys()))
+    p_rbxmx.add_argument("output")
+
+    p_bot = sub.add_parser("playtest-bot", help="Export ForgePlaytestBot Client automation harness")
+    p_bot.add_argument("--out", default=None)
+
+    p_vtex = sub.add_parser("vfx-tex", help="Generate procedural white+alpha VFX texture (aura, slash, shockwave, runes, lightning)")
+    p_vtex.add_argument("preset", choices=vfx_forge.VFX_TEXTURE_PRESETS)
+    p_vtex.add_argument("output")
+    p_vtex.add_argument("--size", type=int, default=512)
+    p_vtex.add_argument("--seed", type=int, default=42)
+
+    p_vfb = sub.add_parser("vfx-flipbook", help="Generate procedural animated ParticleEmitter Flipbook sheet (2x2/4x4/8x8)")
+    p_vfb.add_argument("preset", choices=vfx_forge.VFX_FLIPBOOK_PRESETS)
+    p_vfb.add_argument("output")
+    p_vfb.add_argument("--grid", type=int, default=4, choices=[2, 4, 8])
+    p_vfb.add_argument("--size", type=int, default=1024)
+    p_vfb.add_argument("--seed", type=int, default=42)
+
+    p_vmesh = sub.add_parser("vfx-mesh", help="Generate UV-unwrapped 3D VFX Mesh FBX (tornado, slash, shockwave, dome) via headless bpy")
+    p_vmesh.add_argument("preset", choices=vfx_forge.VFX_MESH_PRESETS)
+    p_vmesh.add_argument("output_dir")
+    p_vmesh.add_argument("--name", default="VfxMesh")
+    p_vmesh.add_argument("--scale", type=float, default=6.0)
+
+    p_vluau = sub.add_parser("vfx-luau", help="Export ForgeVFX.luau Aura, Mutation & Ability client FX controller")
+    p_vluau.add_argument("--out", default=None)
+
+    p_pluau = sub.add_parser("pacing-luau", help="Export ForgePacing.luau ScreenVeil, Bobbing & Living Ambience controller")
+    p_pluau.add_argument("--out", default=None)
+
+    p_cluau = sub.add_parser("compat-luau", help="Export ForgeCompatAudit.luau Desktop/Mobile/Console compatibility calculator")
+    p_cluau.add_argument("--out", default=None)
+
+    p_uiuau = sub.add_parser("ui-luau", help="Export ForgeUI.luau Scale-driven cross-platform UI toolkit")
+    p_uiuau.add_argument("--out", default=None)
+
+    p_a2s = sub.add_parser("asset-to-studio", help="Batch-upload files/dir to Open Cloud & export AssetManifest.luau")
+    p_a2s.add_argument("inputs", nargs="*", help="Asset files or folders to upload before building manifest")
+    p_a2s.add_argument("--out", default=None, help="Output AssetManifest.luau path")
+
+    sub.add_parser("tier2-status", help="Inspect optional Tier 2 local AI GPU/repos readiness")
+    sub.add_parser("setup-guide", help="Print recommended local AI install commands for an 8 GB GPU")
+
+    args = ap.parse_args(argv)
+
+    if args.cmd == "doctor":
+        print(json.dumps(run_doctor(), indent=2))
+    elif args.cmd == "registry":
+        print(json.dumps(open_cloud_uploader.load_registry(), indent=2))
+    elif args.cmd == "icon":
+        res = icon_forge.process_ui_icon(
+            args.input,
+            args.output,
+            size=args.size,
+            padding_ratio=args.padding,
+            remove_bg=not args.no_bg_remove,
+            tolerance=args.tolerance,
+            use_grabcut=not args.no_grabcut,
+            outline_px=args.outline,
+            outline_hex=args.outline_color,
+            drop_shadow=args.shadow,
+            punch_holes=args.punch_holes,
+            bg_mode=args.bg_mode,
+        )
+        print(json.dumps(res, indent=2))
+    elif args.cmd == "icon-utility":
+        res = icon_forge.generate_utility_icon(args.preset, args.output, size=args.size)
+        print(json.dumps(res, indent=2))
+    elif args.cmd == "flipbook":
+        res = icon_forge.pack_vfx_flipbook(
+            args.input_dir, args.output, grid=args.grid, sheet_size=args.size, remove_bg=args.remove_bg
+        )
+        print(json.dumps(res, indent=2))
+    elif args.cmd == "thumbnail":
+        res = icon_forge.grade_thumbnail(args.input, args.output, width=args.width, height=args.height)
+        print(json.dumps(res, indent=2))
+    elif args.cmd == "upload":
+        res = open_cloud_uploader.upload_asset(
+            args.file, display_name=args.name, description=args.desc, asset_type=args.asset_type, force=args.force
+        )
+        print(json.dumps(res, indent=2))
+    elif args.cmd == "resolve-decal":
+        print(json.dumps(open_cloud_uploader.resolve_decal_to_image(args.decal_id), indent=2))
+    elif args.cmd == "sfx":
+        res = sfx_forge.generate_sfx(
+            args.output,
+            preset=args.preset,
+            prompt=args.prompt,
+            duration=args.duration,
+            pitch_mult=args.pitch,
+            mode=args.mode,
+            seed=args.seed,
+        )
+        print(json.dumps(res, indent=2))
+    elif args.cmd == "image-to-3d":
+        res = ai_local_bridge.image_to_3d(
+            args.image,
+            args.output_dir,
+            asset_name=args.name,
+            mode=args.mode,
+            rig_type=args.rig,
+            quality=args.quality,
+            backend=args.backend,
+        )
+        print(json.dumps(res, indent=2))
+    elif args.cmd == "rig-mesh":
+        res = ai_local_bridge.auto_rig_mesh(
+            args.mesh,
+            args.output_dir,
+            asset_name=args.name,
+            rig_type=args.rig,
+            anim_preset=args.anim,
+            height_studs=args.height,
+            max_tris=args.max_tris,
+            mode=args.mode,
+        )
+        print(json.dumps(res, indent=2))
+    elif args.cmd == "text-to-motion":
+        spec_str = Path(args.spec_json).read_text(encoding="utf-8") if args.spec_json else None
+        res = ai_local_bridge.text_to_motion(
+            args.prompt,
+            args.output,
+            anim_name=args.name,
+            motion_length_sec=args.duration,
+            custom_spec_json=spec_str,
+            mode=args.mode,
+        )
+        print(json.dumps(res, indent=2))
+    elif args.cmd == "export-anim-rbxmx":
+        res = luau_keyframe_forge.export_preset_to_rbxmx(args.preset, args.output)
+        print(json.dumps(res, indent=2))
+    elif args.cmd == "tier2-status":
+        print(json.dumps(ai_local_bridge.check_tier2_status(), indent=2))
+    elif args.cmd == "setup-guide":
+        print(json.dumps(ai_local_bridge.generate_setup_commands(), indent=2))
+    elif args.cmd == "blender-rig":
+        code = blender_rig_forge.generate_rig_and_anim_script(
+            asset_name=args.asset_name,
+            rig_type=args.rig,
+            anim_preset=args.anim,
+            export_dir=args.export_dir,
+            build_proxy_mesh=args.proxy_mesh,
+            render_icon_path=args.render_icon,
+            height_studs=args.height,
+        )
+        if args.out_script:
+            p = Path(args.out_script)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(code, encoding="utf-8")
+            print(json.dumps({"script_path": str(p.resolve()), "rig": args.rig, "anim": args.anim}, indent=2))
+        else:
+            print(code)
+    elif args.cmd == "luau-anims":
+        src = luau_keyframe_forge.generate_forge_animations_luau()
+        if args.out:
+            p = Path(args.out)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(src, encoding="utf-8")
+            print(json.dumps({"written": str(p.resolve()), "bytes": len(src)}, indent=2))
+        else:
+            print(src)
+    elif args.cmd == "playtest-bot":
+        src = luau_keyframe_forge.generate_playtest_bot_luau()
+        if args.out:
+            p = Path(args.out)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(src, encoding="utf-8")
+            print(json.dumps({"written": str(p.resolve()), "bytes": len(src)}, indent=2))
+        else:
+            print(src)
+    elif args.cmd == "vfx-tex":
+        print(json.dumps(vfx_forge.generate_vfx_texture(args.preset, args.output, size=args.size, seed=args.seed), indent=2))
+    elif args.cmd == "vfx-flipbook":
+        print(json.dumps(vfx_forge.generate_vfx_flipbook(args.preset, args.output, grid=args.grid, sheet_size=args.size, seed=args.seed), indent=2))
+    elif args.cmd == "vfx-mesh":
+        print(json.dumps(vfx_forge.build_vfx_mesh(args.preset, args.output_dir, mesh_name=args.name, scale_studs=args.scale), indent=2))
+    elif args.cmd == "vfx-luau":
+        src = vfx_forge.generate_forge_vfx_luau()
+        if args.out:
+            p = Path(args.out)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(src, encoding="utf-8")
+            print(json.dumps({"written": str(p.resolve()), "bytes": len(src)}, indent=2))
+        else:
+            print(src)
+    elif args.cmd == "pacing-luau":
+        src = vfx_forge.generate_forge_pacing_luau()
+        if args.out:
+            p = Path(args.out)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(src, encoding="utf-8")
+            print(json.dumps({"written": str(p.resolve()), "bytes": len(src)}, indent=2))
+        else:
+            print(src)
+    elif args.cmd == "compat-luau":
+        src = compat_forge.generate_compat_audit_luau()
+        if args.out:
+            p = Path(args.out)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(src, encoding="utf-8")
+            print(json.dumps({"written": str(p.resolve()), "bytes": len(src)}, indent=2))
+        else:
+            print(src)
+    elif args.cmd == "ui-luau":
+        src = ui_forge.generate_forge_ui_luau()
+        if args.out:
+            p = Path(args.out)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(src, encoding="utf-8")
+            print(json.dumps({"written": str(p.resolve()), "bytes": len(src)}, indent=2))
+        else:
+            print(src)
+    elif args.cmd == "asset-to-studio":
+        uploaded = []
+        for raw_in in args.inputs:
+            inp = Path(raw_in)
+            files = sorted(inp.glob("*")) if inp.is_dir() else [inp]
+            for f in files:
+                if f.is_file() and f.suffix.lower() in open_cloud_uploader.EXT_TO_TYPE:
+                    uploaded.append(open_cloud_uploader.upload_asset(str(f)))
+        reg = open_cloud_uploader.load_registry()
+        src = ui_forge.generate_asset_manifest_luau(reg)
+        result = {"uploaded_count": len(uploaded), "total_registry_assets": len(reg.get("assets", {}))}
+        if args.out:
+            p = Path(args.out)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(src, encoding="utf-8")
+            result["manifest_written"] = str(p.resolve())
+        else:
+            result["manifest_luau"] = src
+        print(json.dumps(result, indent=2))
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,10 @@
+.env
+*.env
+!*.env.example
+asset_registry.json
+__pycache__/
+*.pyc
+.venv*/
+local_ai/
+assets/
+*.tmp*

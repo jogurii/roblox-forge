@@ -1,0 +1,8 @@
+pillow>=10.0.0
+opencv-python>=4.9.0
+numpy>=1.26.0
+scipy>=1.11.0
+requests>=2.31.0
+mcp>=1.0.0
+# Lightweight free HuggingFace ZeroGPU 3D bridge (0 local GPU VRAM, isolated from Tier 2 .venv_ai):
+gradio_client>=1.0.0
