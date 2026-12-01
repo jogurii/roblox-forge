@@ -122,6 +122,16 @@ def main(argv: list[str] | None = None) -> int:
     p_sfx.add_argument("--mode", choices=["auto", "tier1", "tier2"], default="auto")
     p_sfx.add_argument("--seed", type=int, default=None)
 
+    p_sfxb = sub.add_parser("sfx-batch", help="Render a sound list (JSON) with N takes each, cleaned + flagged, plus a listening page")
+    p_sfxb.add_argument("jobs", help='JSON list: [{"name","kind","prompt"|"preset","duration"}]')
+    p_sfxb.add_argument("out_dir")
+    p_sfxb.add_argument("--takes", type=int, default=3)
+    p_sfxb.add_argument("--seed", type=int, default=1234)
+    p_sfxb.add_argument("--mode", choices=["auto", "tier1", "tier2"], default="auto")
+
+    p_aud = sub.add_parser("sfx-audition", help="Write index.html listening page (Keep/Maybe/No + notes) for a folder of audio")
+    p_aud.add_argument("folder")
+
     p_3d = sub.add_parser("image-to-3d", help="Image-to-3D Mesh with smart TripoSR/Hunyuan3D-2/ZeroGPU/Tier-1 routing")
     p_3d.add_argument("image")
     p_3d.add_argument("output_dir")
@@ -258,6 +268,12 @@ def main(argv: list[str] | None = None) -> int:
             seed=args.seed,
         )
         print(json.dumps(res, indent=2))
+    elif args.cmd == "sfx-batch":
+        res = sfx_forge.generate_sfx_batch(args.jobs, args.out_dir, takes=args.takes, seed=args.seed, mode=args.mode)
+        print(json.dumps(res, indent=2))
+    elif args.cmd == "sfx-audition":
+        import sfx_post
+        print(json.dumps({"page": str(sfx_post.build_audition_page(Path(args.folder)))}))
     elif args.cmd == "image-to-3d":
         res = ai_local_bridge.image_to_3d(
             args.image,

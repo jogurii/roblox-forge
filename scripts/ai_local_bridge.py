@@ -12,7 +12,7 @@ Architecture:
         * 3D Mesh + Textures : TripoSR (~6 GB VRAM) / Hunyuan3D-2 (~6-8 GB low-VRAM) / Free HF ZeroGPU (`gradio_client`)
         * Universal Auto-Rig : UniRig (8 GB VRAM — bipeds, quadrupeds, bosses, objects)
         * Text-to-Motion     : MoMask (<8 GB VRAM) / HY-Motion-1.0 (offload/ZeroGPU) -> Blender FBX + .rbxmx
-        * Text-to-SFX Audio  : AudioCraft `facebook/audiogen-medium` (~6 GB VRAM FP16)
+        * Text-to-SFX Audio  : Stable Audio Open 1.0 via diffusers (~6 GB VRAM FP16)
 """
 
 from __future__ import annotations
@@ -91,13 +91,18 @@ REPO_SPECS: Dict[str, Dict[str, Any]] = {
         "purpose": "Text-to-3D Human Motion BVH/FBX (<8 GB VRAM local)",
         "vram_gb": 6,
     },
-    "audiocraft": {
-        "repo": "https://github.com/facebookresearch/audiocraft.git",
-        "dir": "audiocraft",
-        "purpose": "Local AI Text-to-SFX (`facebook/audiogen-medium`, ~6 GB VRAM FP16)",
+    "stable_audio": {
+        "repo": None,  # pip `diffusers` in .venv_ai + gated Hugging Face weights, no git clone
+        "dir": "stable-audio-open",
+        "hf_model": "stabilityai/stable-audio-open-1.0",
+        "purpose": "Local AI Text-to-SFX (Stable Audio Open 1.0 via diffusers, 44.1 kHz stereo, ~6 GB VRAM FP16; "
+                   "Stability AI Community Licence: commercial use OK under USD 1M yearly revenue)",
         "vram_gb": 6,
     },
 }
+
+STABLE_AUDIO_MODEL = REPO_SPECS["stable_audio"]["hf_model"]
+STABLE_AUDIO_NEGATIVE = "low quality, muffled, noisy, distorted, room reverb, speech, music"
 
 
 def find_ai_python() -> Optional[Path]:
@@ -327,18 +332,27 @@ def check_tier2_status() -> Dict[str, Any]:
         repo_path = local_ai_dir / spec["dir"]
         cloned = repo_path.is_dir()
         ready = bool(ai_py and cloned)
-        if key == "audiocraft" and ai_py and not ready:
-            # AudioCraft may be pip-installed directly inside .venv_ai without cloning the repo
-            try:
-                chk = subprocess.run(
-                    [str(ai_py), "-c", "import audiocraft"],
-                    capture_output=True,
-                    timeout=6,
-                )
-                ready = chk.returncode == 0
-            except Exception:
-                ready = False
+        extra: Dict[str, Any] = {}
+        if key == "stable_audio":
+            # Ready = diffusers importable in .venv_ai AND the gated weights are already in the HF cache.
+            cached = (paths["hf_home"] / "hub" / ("models--" + spec["hf_model"].replace("/", "--"))).is_dir()
+            diffusers_ok = False
+            if ai_py:
+                try:
+                    chk = subprocess.run([str(ai_py), "-c", "from diffusers import StableAudioPipeline"],
+                                         capture_output=True, timeout=60, env=_ai_subprocess_env())
+                    diffusers_ok = chk.returncode == 0
+                except Exception:
+                    diffusers_ok = False
+            cloned = cached
+            ready = bool(ai_py and diffusers_ok and cached)
+            extra = {"weights_cached": cached, "diffusers_ok": diffusers_ok,
+                     "next_step": None if ready else
+                     f"accept the licence at https://huggingface.co/{spec['hf_model']}, run `hf auth login` "
+                     f"(paste your own read token), then `hf download {spec['hf_model']}` with HF_HOME set "
+                     "(see `forge_cli.py setup-guide`)"}
         backends[key] = {
+            **extra,
             "installed_repo": cloned,
             "repo_path": str(repo_path),
             "ready": ready,
@@ -361,7 +375,7 @@ def check_tier2_status() -> Dict[str, Any]:
 
 def generate_setup_commands(backends: Optional[List[str]] = None) -> Dict[str, Any]:
     """Return exact zero-cost PowerShell commands using `uv` to install optional Tier 2 AI tools cleanly into ROBLOX_FORGE_AI_DIR."""
-    chosen = backends or ["triposr", "momask", "audiocraft"]
+    chosen = backends or ["triposr", "momask", "stable_audio"]
     paths = _ai_paths()
     py_exe = paths["venv"] / "Scripts" / "python.exe"
     cmds = [
@@ -377,10 +391,19 @@ def generate_setup_commands(backends: Optional[List[str]] = None) -> Dict[str, A
     for b in chosen:
         if b in REPO_SPECS:
             spec = REPO_SPECS[b]
-            cmds.append(f"git clone {spec['repo']} '{paths['local_ai'] / spec['dir']}'")
+            if spec.get("repo"):
+                cmds.append(f"git clone {spec['repo']} '{paths['local_ai'] / spec['dir']}'")
+            elif b == "stable_audio":
+                hf = paths["venv"] / "Scripts" / "hf.exe"
+                cmds += [
+                    f"uv pip install --python '{py_exe}' \"diffusers>=0.30\" transformers accelerate sentencepiece torchsde",
+                    f"# open https://huggingface.co/{spec['hf_model']} and accept the licence (gated), then:",
+                    f"& '{hf}' auth login   # paste YOUR read token yourself; never give it to an AI",
+                    f"& '{hf}' download {spec['hf_model']}",
+                ]
     return {
         "ai_base_dir": str(paths["base"]),
-        "recommended_for_8gb_vram": ["triposr", "momask", "audiocraft"],
+        "recommended_for_8gb_vram": ["triposr", "momask", "stable_audio"],
         "optional_universally_rig_any_creature_8gb": ["unirig"],
         "optional_high_detail_mesh_8gb_low_vram": ["hunyuan3d"],
         "install_commands_powershell": cmds,
@@ -388,62 +411,85 @@ def generate_setup_commands(backends: Optional[List[str]] = None) -> Dict[str, A
     }
 
 
-def run_tier2_audiogen(prompt: str, output_path: str, duration: float = 2.5) -> Dict[str, Any]:
-    """Execute Meta AudioGen (`facebook/audiogen-medium`) inside `.venv_ai` and transcode to output format."""
+def run_tier2_stable_audio_batch(jobs: List[Dict[str, Any]], out_dir: str, takes: int = 3, seed: int = 1234,
+                                 steps: int = 100, timeout_sec: float = 3600.0) -> List[Dict[str, Any]]:
+    """
+    Load Stable Audio Open ONCE and render `takes` variations per job
+    ({name, prompt, duration, negative_prompt?, steps?}). Writes <out_dir>/<name>_<k>.wav (44.1 kHz, 16-bit stereo)
+    and returns [{name, files:[...]}]. Licence: Stability AI Community Licence (commercial OK under USD 1M revenue).
+    """
     ai_py = find_ai_python()
     if not ai_py:
         raise RuntimeError("Missing Tier 2 CUDA venv (.venv_ai).")
-
-    out = Path(output_path).resolve()
-    out.parent.mkdir(parents=True, exist_ok=True)
-    wav_tmp = out.with_suffix(".tmp_audiogen.wav")
-
+    out = Path(out_dir).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    spec = out / "_stable_audio_jobs.json"
+    spec.write_text(json.dumps({"jobs": jobs, "takes": int(takes), "seed": int(seed), "steps": int(steps),
+                                "model": STABLE_AUDIO_MODEL, "negative": STABLE_AUDIO_NEGATIVE}), encoding="utf-8")
     py_code = f"""
-import torch
-from audiocraft.models import AudioGen
-from audiocraft.data.audio import audio_write
-model = AudioGen.get_pretrained("facebook/audiogen-medium")
-model.set_generation_params(duration={float(duration)})
-wav = model.generate([{prompt!r}])[0].cpu()
-audio_write({str(wav_tmp.with_suffix(''))!r}, wav, model.sample_rate, strategy="loudness", loudness_compressor=True)
+import json, wave, torch, numpy as np
+from pathlib import Path
+from diffusers import StableAudioPipeline
+spec = json.loads(Path({str(spec)!r}).read_text(encoding="utf-8"))
+out = Path({str(out)!r})
+pipe = StableAudioPipeline.from_pretrained(spec["model"], torch_dtype=torch.float16).to("cuda")
+pipe.set_progress_bar_config(disable=True)
+sr = int(pipe.vae.sampling_rate)
+res = []
+for j, job in enumerate(spec["jobs"]):
+    g = torch.Generator("cuda").manual_seed(spec["seed"] + j)
+    audios = pipe(job["prompt"], negative_prompt=job.get("negative_prompt", spec["negative"]),
+                  num_inference_steps=int(job.get("steps", spec["steps"])),
+                  audio_end_in_s=float(job.get("duration") or 2.0),
+                  num_waveforms_per_prompt=spec["takes"], generator=g).audios
+    files = []
+    for k in range(audios.shape[0]):
+        a = audios[k].float().cpu().numpy().T  # (samples, channels)
+        a = a / max(1e-6, float(np.abs(a).max())) * 0.89
+        f = out / f"{{job['name']}}_{{k + 1}}.wav"
+        with wave.open(str(f), "wb") as w:
+            w.setnchannels(a.shape[1]); w.setsampwidth(2); w.setframerate(sr)
+            w.writeframes((a * 32767).astype("<i2").tobytes())
+        files.append(str(f))
+    res.append({{"name": job["name"], "files": files}})
+    print("done", job["name"], flush=True)
+print("@@RESULT@@" + json.dumps(res))
 """
-    proc = _run_isolated_gpu_job([str(ai_py), "-c", py_code], min_free_vram_mb=4600, timeout_sec=240.0)
+    try:
+        proc = _run_isolated_gpu_job([str(ai_py), "-c", py_code], min_free_vram_mb=5200, timeout_sec=timeout_sec)
+    finally:
+        if spec.exists():
+            spec.unlink()
     if proc.returncode != 0:
-        raise RuntimeError(f"AudioGen failed: {proc.stderr[-400:]}")
+        raise RuntimeError(f"Stable Audio Open batch failed: {proc.stderr[-800:]}")
+    line = [l for l in proc.stdout.splitlines() if l.startswith("@@RESULT@@")]
+    if not line:
+        raise RuntimeError("Stable Audio Open batch produced no result line")
+    return json.loads(line[-1][len("@@RESULT@@"):])
 
-    # audio_write writes <stem>.wav
-    generated_wav = wav_tmp
-    if not generated_wav.is_file():
-        raise FileNotFoundError(f"AudioGen did not produce {generated_wav}")
 
+def run_tier2_stable_audio(prompt: str, output_path: str, duration: float = 2.0, seed: int = 1234) -> Dict[str, Any]:
+    """One prompt -> one file (.wav/.ogg/.mp3). Prefer `run_tier2_stable_audio_batch` for several sounds: one model load."""
+    out = Path(output_path).resolve()
+    tmp_dir = out.parent / f".{out.stem}_sa_tmp"
+    files = run_tier2_stable_audio_batch([{"name": out.stem, "prompt": prompt, "duration": duration}],
+                                         str(tmp_dir), takes=1, seed=seed)[0]["files"]
+    src = Path(files[0])
     if out.suffix.lower() == ".wav":
-        generated_wav.replace(out)
+        src.replace(out)
     else:
         import sfx_forge
-
         ffmpeg = sfx_forge._find_ffmpeg()
         if not ffmpeg:
-            out_wav = out.with_suffix(".wav")
-            generated_wav.replace(out_wav)
-            return {"output_path": str(out_wav), "tier_used": "tier2_audiogen", "prompt": prompt}
-        try:
-            cmd = [ffmpeg, "-y", "-loglevel", "error", "-i", str(generated_wav)]
-            if out.suffix.lower() == ".ogg":
-                cmd += ["-c:a", "libvorbis", "-q:a", "6"]
-            elif out.suffix.lower() == ".mp3":
-                cmd += ["-c:a", "libmp3lame", "-b:a", "192k"]
-            cmd.append(str(out))
-            subprocess.run(cmd, check=True)
-        finally:
-            if generated_wav.exists():
-                generated_wav.unlink()
-
-    return {
-        "output_path": str(out),
-        "tier_used": "tier2_audiogen",
-        "prompt": prompt,
-        "duration_sec": duration,
-    }
+            out = out.with_suffix(".wav")
+            src.replace(out)
+        else:
+            cmd = [ffmpeg, "-y", "-loglevel", "error", "-i", str(src)]
+            cmd += ["-c:a", "libvorbis", "-q:a", "6"] if out.suffix.lower() == ".ogg" else ["-c:a", "libmp3lame", "-b:a", "192k"]
+            subprocess.run(cmd + [str(out)], check=True)
+            src.unlink()
+    shutil.rmtree(tmp_dir, ignore_errors=True)
+    return {"output_path": str(out), "tier_used": "tier2_stable_audio", "prompt": prompt, "duration_sec": duration}
 
 
 def select_3d_plan(

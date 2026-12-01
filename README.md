@@ -8,7 +8,7 @@ Supports a **Mixed Tier 1 + Tier 2 architecture**:
   - **`TripoSR`** (`fast` 3D mesh) & **`Hunyuan3D-2mini`** (`hero` 3D mesh)
   - **`UniRig`** (universal neural rigging + skin weights + automatic `src.inference.merge` texture preservation)
   - **`MoMask`** (`text-to-motion` `.bvh` -> auto-baked Roblox R15 `.fbx` via headless `bpy` / `blender`)
-  - **`AudioCraft AudioGen`** (text-to-SFX `.ogg`, opt-in with `--mode tier2`; non-commercial weights)
+  - **`Stable Audio Open 1.0`** (text-to-SFX, opt-in with `--mode tier2`; Stability AI Community Licence)
 
 ### What Apps Do You Need Open?
 - **Roblox Studio:** **Yes** — open your target place with Studio MCP enabled so the AI can build maps, write scripts, run `PlaytestBot`, and capture screenshots. *(Offline icon, 3D mesh, audio, and Open Cloud uploads work without Studio open.)*
@@ -78,7 +78,7 @@ RobloxForge's own code is MIT. It bundles no third-party code or model weights: 
 | [Hunyuan3D-2 / 2mini](https://github.com/Tencent-Hunyuan/Hunyuan3D-2) (Tencent) | hero image-to-3D | Tencent Hunyuan 3D 2.0 Community License: not valid in the EU, UK or South Korea; large products need a separate Tencent license; see its LICENSE |
 | [UniRig](https://github.com/VAST-AI-Research/UniRig) (VAST AI) | auto-rigging and skin weights | MIT |
 | [MoMask](https://github.com/EricGuo5513/momask-codes) (Guo et al., CVPR 2024) | text-to-motion | code MIT; checkpoints trained on HumanML3D / AMASS (research terms) |
-| [AudioCraft AudioGen](https://github.com/facebookresearch/audiocraft) (Meta) | text-to-SFX, opt-in with `--mode tier2` | code MIT; **weights CC-BY-NC 4.0, not for commercial games** |
+| [Stable Audio Open 1.0](https://huggingface.co/stabilityai/stable-audio-open-1.0) (Stability AI) | text-to-SFX, opt-in with `--mode tier2` | **Stability AI Community Licence: commercial use OK under USD 1M yearly revenue**; gated download |
 | [rembg](https://github.com/danielgatis/rembg) | optional background removal | MIT (default u2net model Apache-2.0) |
 | [Blender](https://www.blender.org) (`bpy`), [FFmpeg](https://ffmpeg.org) | rigging, renders, audio encoding | GPL / LGPL-GPL, run as separate programs |
 | OpenCV, NumPy, SciPy, Pillow, requests, gradio_client, mcp, PyTorch | Tier 1 and Tier 2 runtime | Apache-2.0 / BSD / MIT-CMU / MIT |

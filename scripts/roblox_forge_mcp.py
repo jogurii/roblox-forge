@@ -116,7 +116,7 @@ def forge_generate_sfx(
     pitch_mult: float = 1.0,
     mode: str = "auto",
 ) -> str:
-    """Generate a Roblox-ready SFX audio file (.ogg/.wav/.mp3). Uses Tier 2 AudioGen AI if installed and mode='auto'|'tier2', else falls back cleanly to Tier 1 procedural synth."""
+    """Generate a Roblox-ready SFX audio file (.ogg/.wav/.mp3). Uses Tier 2 Stable Audio Open if ready and mode='auto'|'tier2', else falls back cleanly to Tier 1 procedural synth."""
     res = sfx_forge.generate_sfx(
         output_path=output_path,
         preset=preset or None,

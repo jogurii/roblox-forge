@@ -28,7 +28,7 @@ Never fire damage + particles on frame `0` with no anticipation:
 | :--- | :--- | :--- | :--- |
 | **1. Wind-Up / Cast** | `0.15–0.45s` | Character cast animation (`MoMask`/`ForgeAnimations`) + floor warning ring (`shockwave_ring`) + rising charge chime (`sfx_forge`) | Client plays instant local feedback + sends intent remote (`{ skillId, aimPos }`) |
 | **2. Travel / Slash** | `0.15–0.30s` | 3D `slash_crescent` or `tornado_cone` mesh tweened along path + scrolling `wind_ribbon` `Beam` / `Trail` | Server checks cooldown, distance, stamina & spawns authoritative hit check; broadcasts `FireAllClients` |
-| **3. Impact & Hit-Stop** | Instant + `0.35s` | Expanding `shockwave_torus` + `lightning_arc` / `plasma_burst` flipbook `:Emit(20)` + `0.06s` hit-stop + FOV surge (`PlayCameraTrauma`) + sub-bass boom (`sfx_forge` / `AudioGen`) | Rendered locally per client (culled cleanly beyond `160` studs!) |
+| **3. Impact & Hit-Stop** | Instant + `0.35s` | Expanding `shockwave_torus` + `lightning_arc` / `plasma_burst` flipbook `:Emit(20)` + `0.06s` hit-stop + FOV surge (`PlayCameraTrauma`) + sub-bass boom (`sfx_forge` / Stable Audio Open) | Rendered locally per client (culled cleanly beyond `160` studs!) |
 | **4. Recovery** | `0.25–0.40s` | Smoke fadeout, `Debris:AddItem` / pool reset, UI cooldown radial sweep | Server unlocks movement / next cast |
 
 ---

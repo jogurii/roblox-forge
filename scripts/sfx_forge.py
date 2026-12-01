@@ -5,8 +5,8 @@ Part of RobloxForge v2.0 (local zero-credit toolkit).
 
 Modes:
   - tier1 (Zero GPU / Zero Downloads): Pure NumPy + SciPy procedural synth -> normalized WAV/OGG/MP3 via ffmpeg.
-  - tier2 (Local AI, opt-in only): Calls Meta AudioCraft `facebook/audiogen-medium` inside `.venv_ai` (CUDA GPU).
-          AudioGen weights are CC-BY-NC 4.0 (non-commercial): don't ship its output in a monetised game.
+  - tier2 (Local AI, opt-in only): Stable Audio Open 1.0 (diffusers) inside `.venv_ai` (CUDA GPU).
+          Stability AI Community Licence: commercial use OK under USD 1M yearly revenue.
   - auto  (Default): Tier 1 procedural synth (commercial-safe). Tier 2 runs only with `--mode tier2`.
 """
 
@@ -18,6 +18,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import wave
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -264,8 +265,8 @@ def generate_sfx(
     """
     Generate a Roblox-ready audio asset (.ogg / .mp3 / .wav).
     - mode="tier1": Always pure NumPy/SciPy procedural synthesis (+ ffmpeg transcode).
-    - mode="tier2": Requires local Tier 2 AudioCraft (`audiogen-medium`) in `.venv_ai`.
-    - mode="auto":  Tier 1 procedural synthesis. AudioGen weights are CC-BY-NC 4.0 (non-commercial), so Tier 2 is opt-in.
+    - mode="tier2": Requires local Stable Audio Open (diffusers + cached weights) in `.venv_ai`.
+    - mode="auto":  Tier 1 procedural synthesis; Tier 2 is opt-in (GPU minutes, gated weights).
     """
     out = Path(output_path).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -274,31 +275,31 @@ def generate_sfx(
     import ai_local_bridge
 
     status = ai_local_bridge.check_tier2_status()
-    audiogen_ready = bool(status.get("backends", {}).get("audiocraft", {}).get("ready"))
+    sa_ready = bool(status.get("backends", {}).get("stable_audio", {}).get("ready"))
 
     used_tier = "tier1_procedural"
     tier2_note = None
 
-    if mode == "tier2" and not audiogen_ready:
+    if mode == "tier2" and not sa_ready:
         raise RuntimeError(
-            "Tier 2 AudioCraft is not installed locally yet. Run `python scripts/forge_cli.py setup-guide` "
+            "Tier 2 Stable Audio Open is not ready (diffusers + licence-gated weights). Run `python scripts/forge_cli.py setup-guide` "
             "or use `--mode auto` / `--mode tier1` for instant procedural SFX."
         )
 
-    if prompt and mode == "tier2" and audiogen_ready:
+    if prompt and mode == "tier2" and sa_ready:
         try:
-            ai_res = ai_local_bridge.run_tier2_audiogen(
+            ai_res = ai_local_bridge.run_tier2_stable_audio(
                 prompt=prompt,
                 output_path=str(out),
                 duration=duration or 2.5,
             )
             ai_res["mode_requested"] = mode
-            ai_res["license"] = "AudioGen weights CC-BY-NC 4.0: non-commercial use only"
+            ai_res["license"] = "Stable Audio Open: Stability AI Community Licence (commercial OK under USD 1M revenue)"
             return ai_res
         except Exception as exc:
             if mode == "tier2":
                 raise
-            tier2_note = f"Tier 2 AudioGen fallback to Tier 1: {exc}"
+            tier2_note = f"Tier 2 Stable Audio fallback to Tier 1: {exc}"
 
     chosen_preset = preset or (_infer_preset_from_prompt(prompt or "") if prompt else "click")
     samples = synthesize_preset(chosen_preset, duration=duration, pitch_mult=pitch_mult, seed=seed)
@@ -345,11 +346,72 @@ def generate_sfx(
     return res
 
 
+def generate_sfx_batch(jobs_path: str, out_dir: str, takes: int = 3, seed: int = 1234,
+                       mode: str = "auto", audition: bool = True) -> Dict[str, Any]:
+    """
+    Render a whole sound list for the owner to judge.
+    jobs file (JSON list): {"name": "ui_click", "kind": "ui", "prompt": "...", "duration": 1.0}
+                       or  {"name": "coin", "kind": "pickup", "preset": "coin"}.
+    kind (ui|hit|pickup|cry|whoosh|jingle|ambience|music|other) caps the cleaned length.
+    Prompt jobs use Stable Audio Open (one model load, `takes` variations) when mode is tier2;
+    otherwise they fall back to the preset matched from the prompt. Every take is cleaned
+    (trim, fade, peak -1 dBFS) and flagged (silent/clipped); index.html is the listening page.
+    """
+    import ai_local_bridge
+    import sfx_post
+
+    jobs = json.loads(Path(jobs_path).read_text(encoding="utf-8"))
+    out = Path(out_dir).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    report: Dict[str, Any] = {"items": [], "mode": mode, "takes": takes, "seed": seed}
+
+    ai_jobs = [j for j in jobs if j.get("prompt") and not j.get("preset") and mode == "tier2"]
+    ai_files: Dict[str, List[str]] = {}
+    if ai_jobs:
+        status = ai_local_bridge.check_tier2_status()
+        sa = status.get("backends", {}).get("stable_audio", {})
+        if not sa.get("ready"):
+            raise RuntimeError(f"Tier 2 Stable Audio Open not ready: {sa.get('next_step')}")
+        t0 = time.time()
+        for r in ai_local_bridge.run_tier2_stable_audio_batch(ai_jobs, str(out), takes=takes, seed=seed):
+            ai_files[r["name"]] = r["files"]
+        report["ai_s"] = round(time.time() - t0, 1)
+        report["license_note"] = "Stable Audio Open: Stability AI Community Licence (commercial OK under USD 1M yearly revenue)."
+
+    for j, job in enumerate(jobs):
+        name, kind = job["name"], job.get("kind", "other")
+        if name in ai_files:
+            files = [Path(f) for f in ai_files[name]]
+            source = "stable_audio"
+        else:
+            preset = job.get("preset") or _infer_preset_from_prompt(job.get("prompt") or "")
+            files = []
+            for k in range(takes):
+                f = out / f"{name}_{k + 1}.wav"
+                pitch = float(job.get("pitch", 1.0)) * (1.0 + 0.06 * (k - (takes - 1) / 2))  # spread takes
+                _write_wav_int16(f, synthesize_preset(preset, duration=job.get("duration"), pitch_mult=pitch,
+                                                      seed=seed + 31 * j + k), SAMPLE_RATE)
+                files.append(f)
+            source = f"tier1:{preset}"
+        takes_rep = []
+        for f in files:
+            q = sfx_post.clean_wav(f, kind=kind)
+            takes_rep.append({"file": f.name, **q})
+        report["items"].append({"name": name, "kind": kind, "source": source,
+                                "prompt": job.get("prompt"), "preset": job.get("preset"), "takes": takes_rep})
+
+    (out / "batch_report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+    page = sfx_post.build_audition_page(out, title=f"Sound audition: {out.name}") if audition else None
+    flagged = [t["file"] for it in report["items"] for t in it["takes"] if t["flags"]]
+    return {"out_dir": str(out), "sounds": len(jobs), "files": sum(len(i["takes"]) for i in report["items"]),
+            "flagged": flagged, "ai_s": report.get("ai_s"), "page": str(page) if page else None}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Mixed Tier 1/Tier 2 Roblox SFX Generator")
     ap.add_argument("output", help="Output audio path (.ogg, .mp3, or .wav)")
     ap.add_argument("--preset", choices=SFX_PRESETS, default=None)
-    ap.add_argument("--prompt", default=None, help="Text prompt (uses Tier 2 AudioGen if installed, else Tier 1 matching synth)")
+    ap.add_argument("--prompt", default=None, help="Text prompt (Tier 2 Stable Audio Open with --mode tier2, else Tier 1 matching synth)")
     ap.add_argument("--duration", type=float, default=None)
     ap.add_argument("--pitch", type=float, default=1.0)
     ap.add_argument("--mode", choices=["auto", "tier1", "tier2"], default="auto")

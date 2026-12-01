@@ -2,7 +2,7 @@
 
 Tier 2 models are free to download and **100% optional**: **Tier 1** works everywhere with zero AI model downloads.
 They are not all open source, and some limit commercial use. Check before shipping their output in a game:
-- **AudioGen** (`facebook/audiogen-medium`): weights CC-BY-NC 4.0, non-commercial only. `sfx --mode auto` never uses it; pass `--mode tier2` to opt in.
+- **Stable Audio Open 1.0** (`stabilityai/stable-audio-open-1.0`, run through `diffusers`): Stability AI Community Licence, commercial use allowed for individuals/organisations under USD 1M yearly revenue (enterprise licence above). Gated download: the user accepts the licence on Hugging Face and logs in with their own token. `sfx --mode auto` never uses it; pass `--mode tier2` to opt in. (Replaced AudioGen on 2026-12-01: AudioGen weights are non-commercial and its output sounds like real-world recordings.)
 - **Hunyuan3D-2 / 2mini**: Tencent Hunyuan 3D 2.0 Community License. Not valid in the EU, UK or South Korea; large products need a separate Tencent license; acceptable-use policy applies.
 - **MoMask**: code MIT; pretrained checkpoints are trained on HumanML3D (built from AMASS, research terms).
 - **TripoSR**, **UniRig**: MIT.
@@ -44,11 +44,11 @@ python <skill-dir>/scripts/forge_cli.py setup-guide
 | **Isolated CUDA venv (`uv` Python 3.11 + PyTorch cu124)** | **~4.5 – 6.0 GB** | Shared by all models below | Zero conflict with system Python |
 | **`TripoSR`** (`VAST-AI-Research/TripoSR`) | **~2.0 – 3.0 GB** | **Yes (~6 GB VRAM, 1–2s/mesh)** | Best fast Image-to-3D starter |
 | **`MoMask`** (`EricGuo5513/momask-codes`) | **~2.5 – 4.0 GB** | **Yes (4–6 GB VRAM or CPU)** | Best local text-to-human-motion (`.bvh` → R15 FBX) |
-| **`AudioCraft`** (`facebook/audiogen-medium`) | **~3.5 – 5.0 GB** | **Yes (~6 GB VRAM FP16)** | Organic AI sound effects from prompts |
+| **`Stable Audio Open 1.0`** (`diffusers`) | **~5 – 6 GB** | **Yes (~6 GB VRAM FP16)** | AI sound effects from prompts, 44.1 kHz stereo, up to 47 s |
 | **`Hunyuan3D-2`** *(Optional)* | **~8 – 12 GB** | Low-VRAM / `2mini` only (8 GB tight) | Higher detail 3D + PBR textures |
 | **`UniRig`** *(Optional)* | **~4 – 6 GB** | **8 GB minimum** (strict `spconv-cu121`) | Only needed for organic non-standard AI creatures |
 
-- **Sweet-Spot Starter Trio (`PyTorch CUDA` + `TripoSR` + `MoMask` + `AudioCraft`):** **~13 – 18 GB total** (recommend **25 GB+ free** headroom for downloads/unpacking).
+- **Sweet-Spot Starter Trio (`PyTorch CUDA` + `TripoSR` + `MoMask` + `Stable Audio Open`):** **~13 – 18 GB total** (recommend **25 GB+ free** headroom for downloads/unpacking).
 - **Full Stack (+ `Hunyuan3D-2` + `UniRig`):** **~28 – 38 GB total**.
 
 ---
@@ -58,4 +58,4 @@ python <skill-dir>/scripts/forge_cli.py setup-guide
 1. **Image → 3D Mesh:** Prefer **`TripoSR`** first (fast, reliable in 6 GB VRAM) or **Free HuggingFace ZeroGPU Space** (`pip install gradio_client`) with `0` local disk space. Upgrade to **`Hunyuan3D-2`** only when you need hero PBR details. *(Skip running **TRELLIS** locally on 8 GB VRAM — it expects 12–16+ GB VRAM.)*
 2. **Auto-Rigging:** Use **Tier 1 Blender Auto-Fitter (`forge_auto_rig`)** for biped R15, quadruped beasts, and gladiator bosses — it executes headless automatically (0 GB VRAM) via `blender --background` or `.venv_ai` `bpy`, decimates to `<= 8,000` tris, renders icons, and exports FBX. Use **`UniRig`** for irregular organic silhouettes; `ai_local_bridge.py` automatically runs `src.inference.merge` after skinning so PBR textures are preserved when present.
 3. **Motion:** Use **`MoMask`** for custom humanoid text-to-motion — it generates `.bvh` and automatically bakes a Roblox R15 `.fbx` headless via `bpy` / `blender` without requiring Blender GUI open. For stylized creatures or non-humanoids, use **Tier 1 `Motor6D` loops** or explicit **`custom_spec_json` keyframes** (`text-to-motion`).
-4. **Audio:** Use **Tier 1 `sfx_forge`** for instant UI clicks, coins, powerups, and lasers (`0.05s`, 0 VRAM), and **Tier 2 `AudioGen`** (`--mode tier2`, non-commercial weights) only for prototypes or non-monetised projects (*"wooden club smashing arena sand"*).
+4. **Audio:** Use **Tier 1 `sfx_forge`** for instant UI clicks, coins, powerups, and lasers (`0.05s`, 0 VRAM), and **Tier 2 Stable Audio Open** (`--mode tier2`, `sfx-batch` for many sounds with one model load) for raw layers and takes the owner auditions; build polished cartoon SFX by layering (see `audio_workflow.md`).

@@ -23,13 +23,29 @@ improvising engine rules. When forge's summaries and a domain skill disagree, th
   before editing. Follow `roblox-studio-workflow` for how to edit and prove changes.
 - **CLI:** `python <skill-dir>/scripts/forge_cli.py doctor` on a new device. Use the Python that has
   `requirements.txt` installed and **no `-I` flag** (isolated mode hides the packages). Every command
-  prints JSON: read it. All 26 commands and their arguments: [references/cli_commands.md](references/cli_commands.md).
+  prints JSON: read it. All 28 commands and their arguments: [references/cli_commands.md](references/cli_commands.md).
 - **Blender:** not needed. The CLI runs Blender headless for rigging, decimation, FBX export and 3D icon
   renders. Use `blender-mcp` only for hand edits in a live Blender window.
 - **Uploads publish to the user's Roblox account.** Confirm before the first upload in a session, and never
   read or print `~/.roblox_forge/.env`.
 - **Style:** if the project names a style profile (`references/styles/*.md`), follow it. Otherwise don't
   copy another game's look; derive the style from the user's reference (Phase 1).
+
+## The owner picks every creative choice
+Forge makes options; the owner chooses. Nothing creative goes into the place until the owner has seen or
+heard it and said yes. This covers sounds and music, UI look, models (creatures, trees, flowers, props), map
+layout, placement and composition.
+- **Show options, not a finished build:** 2-4 takes per sound on a listening page (`sfx-batch` writes one),
+  lineup renders for models, a top-down sketch for a layout, mockups for UI. Record the pick and why.
+- **No silent stand-ins:** a store asset, an old-project asset or a quick preset may be a placeholder only,
+  named as one in the report and on a list to replace. Never reuse assets from an older version of the game
+  (sounds, UI, props, map pieces) unless the owner picked them again.
+- **One family per sense:** sounds share a palette and key, models share proportions and materials, UI shares
+  one style profile. Things from many sources that don't belong together are a defect even if each is fine.
+- **Use the whole pipeline:** try the local AI tier and internet sources (licence checked) before settling for
+  a preset, and say which tiers were tried. A tool that was never run can't be judged or improved.
+- **Bigger picture:** while doing one piece, look at what it sits next to (does the sound fit the UI's feel,
+  the prop fit the map's scale) and report gaps you see, even ones nobody asked about.
 
 ## Build plan
 
@@ -55,10 +71,13 @@ Run the phases that apply. For an existing game, inventory first (`search_game_t
 Go down the sourcing ladder and stop at the first good result
 ([references/asset_sourcing.md](references/asset_sourcing.md)):
 
-1. **Reuse:** `search_asset` then `insert_asset` (inspect scripts inside before running anything).
+Every rung produces options for the owner, not a final pick (see "The owner picks every creative choice").
+
+1. **Reuse:** `search_asset` then `insert_asset` (inspect scripts inside before running anything), or
+   licence-checked free packs (CC0 first). Store and pack assets from many authors rarely match each other.
 2. **Generate in Studio:** `generate_mesh`, `generate_texture`, `generate_material`,
    `generate_procedural_model`, `generate_scene`, `generate_animation`, `generate_avatar` (use `async` for long jobs).
-3. **Local AI (Tier 2):** `image-to-3d`, `rig-mesh` (decimate to `<= 8,000` tris and rig), `text-to-motion`, `sfx --mode tier2` (AudioGen weights are CC-BY-NC 4.0: non-commercial, so prototypes only).
+3. **Local AI (Tier 2):** `image-to-3d`, `rig-mesh` (decimate to `<= 8,000` tris and rig), `text-to-motion`, `sfx-batch --mode tier2` (Stable Audio Open; commercial OK under USD 1M revenue).
 4. **Code (Tier 1):** stud/voxel Parts + `Motor6D`, `vfx-tex`, `vfx-flipbook`, `vfx-mesh`, `sfx --preset`, `luau-anims`.
 
 **Creatures, pets and mounts in the brick-built look** (chunky blocks, panel insets, studs, Neon accents) skip the
@@ -85,6 +104,8 @@ Bring FBX files into Studio with Studio's `rbx-import-asset` skill, or `upload -
 
 ### Phase 5: Feel, VFX and audio
 - Effects code: `roblox-animation-vfx`; impact feel: `game-feel`; mix: `roblox-audio`.
+- Sound set: follow [references/audio_workflow.md](references/audio_workflow.md) (palette and key first,
+  `sfx-batch` takes with clean-up and a listening page, owner picks, licence per file, then upload).
 - Forge adds auras, mutations and multi-beat abilities ([references/vfx_auras_and_abilities.md](references/vfx_auras_and_abilities.md)),
   the `ForgeVFX` controller (`vfx-luau`) and `ForgePacing` (`pacing-luau`: screen veils, bobbing, sway, ambience).
 - Keep effects client-side, distance-culled and pooled; give attacks a readable wind-up before impact.
@@ -112,4 +133,5 @@ Follow `roblox-studio-workflow`'s verification ladder and report what ran and wh
 | [icon_and_thumbnail_specs.md](references/icon_and_thumbnail_specs.md) | Icon, thumbnail and HUD icon specs |
 | [vfx_auras_and_abilities.md](references/vfx_auras_and_abilities.md) | Auras, mutations, ability beats |
 | [tier2_local_ai_guide.md](references/tier2_local_ai_guide.md) | Installing and running the local AI models |
+| [audio_workflow.md](references/audio_workflow.md) | Building a matching sound set: sources, licences, takes, listening page |
 | [styles/](references/styles/) | Per-project style profiles (e.g. `bright-simulator-hud.md`) |

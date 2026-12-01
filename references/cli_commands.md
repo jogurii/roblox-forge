@@ -1,6 +1,6 @@
 # forge_cli.py command reference
 
-All 26 commands, read from the CLI's own argument parser (2026-11-30). Run as:
+All 28 commands, read from the CLI's own argument parser (2026-12-01). Run as:
 
 ```powershell
 python <skill-dir>/scripts/forge_cli.py <command> [args]
@@ -40,7 +40,9 @@ instead of assuming success. `--mode auto` uses Tier 2 local AI when ready and f
 
 | Command | Arguments | What it does |
 |---|---|---|
-| `sfx` | `output` `--preset coin\|click\|hit\|explosion\|whoosh\|laser\|powerup\|boss_slam\|roar\|shine\|error` `--prompt "text"` `--duration S` `--pitch 1.0` `--seed N` `--mode auto\|tier1\|tier2` | `.ogg`/`.wav`/`.mp3`. Tier 1 = procedural presets; Tier 2 = AudioGen from `--prompt`, only with `--mode tier2` (non-commercial weights); `auto` stays Tier 1. |
+| `sfx` | `output` `--preset coin\|click\|hit\|explosion\|whoosh\|laser\|powerup\|boss_slam\|roar\|shine\|error` `--prompt "text"` `--duration S` `--pitch 1.0` `--seed N` `--mode auto\|tier1\|tier2` | `.ogg`/`.wav`/`.mp3`. Tier 1 = procedural presets; Tier 2 = Stable Audio Open from `--prompt`, only with `--mode tier2` (gated weights, commercial OK under USD 1M revenue); `auto` stays Tier 1. |
+| `sfx-batch` | `jobs.json` `out_dir` `--takes 3` `--seed 1234` `--mode auto\|tier1\|tier2` | Whole sound list in one go: Stable Audio Open loaded once (tier2) or presets (tier1), N takes each, trimmed/faded/normalised, silent/clipped flagged, `batch_report.json` + `index.html` listening page. See `audio_workflow.md`. |
+| `sfx-audition` | `folder` | Writes `index.html` (play, Keep/Maybe/No, notes, copy picks) for any folder of `.wav/.ogg/.mp3`. |
 
 ## 3D meshes, rigs and animation
 
