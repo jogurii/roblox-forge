@@ -132,6 +132,71 @@ def main(argv: list[str] | None = None) -> int:
     p_aud = sub.add_parser("sfx-audition", help="Write index.html listening page (Keep/Maybe/No + notes) for a folder of audio")
     p_aud.add_argument("folder")
 
+    p_ref = sub.add_parser("sfx-reference", help="Measure the SFX character of a reference gameplay clip (targets + event snippets)")
+    p_ref.add_argument("source", help="video or audio file")
+    p_ref.add_argument("out_dir")
+    p_ref.add_argument("--start", type=float, default=0.0)
+    p_ref.add_argument("--end", type=float, default=None)
+    p_ref.add_argument("--top", type=int, default=40)
+
+    p_lay = sub.add_parser("sfx-layer", help="Render one layered SFX from a JSON recipe (files + synth thump/click)")
+    p_lay.add_argument("recipe")
+    p_lay.add_argument("output")
+    p_lay.add_argument("--base", default=".", help="folder the recipe's file paths are relative to")
+
+    p_brd = sub.add_parser("sfx-board", help="Build a sound board: finalists + blends per game moment, with a listening page")
+    p_brd.add_argument("board")
+    p_brd.add_argument("out_dir")
+    p_brd.add_argument("--base", default=".")
+
+    p_mus = sub.add_parser("music", help="Original instrumental music with local ACE-Step 1.5 (MIT); N takes per job + listening page")
+    p_mus.add_argument("jobs")
+    p_mus.add_argument("out_dir")
+    p_mus.add_argument("--takes", type=int, default=2)
+    p_mus.add_argument("--steps", type=int, default=8)
+    p_mus.add_argument("--seed", type=int, default=1234)
+
+    p_vb = sub.add_parser("voice-babble", help="Cozy vowel-blip NPC voice for a line of text (made in code, any language)")
+    p_vb.add_argument("text")
+    p_vb.add_argument("output")
+    p_vb.add_argument("--f0", type=float, default=400.0, help="base pitch Hz (high ~520, mid ~380, low ~240)")
+    p_vb.add_argument("--speed", type=float, default=1.0)
+    p_vb.add_argument("--density", type=float, default=2.2, help="letters per blip (lower = more blips)")
+    p_vb.add_argument("--seed", type=int, default=3)
+
+    p_vt = sub.add_parser("voice-toonify", help="Make a voice clip toony: pitch + formants up together (ffmpeg rubberband)")
+    p_vt.add_argument("source")
+    p_vt.add_argument("output")
+    p_vt.add_argument("--pitch", type=float, default=1.33)
+    p_vt.add_argument("--tempo", type=float, default=1.08)
+
+    p_vl = sub.add_parser("voice-lines", help="Chatterbox (MIT) performs NPC lines in each character's reference voice")
+    p_vl.add_argument("lines")
+    p_vl.add_argument("characters")
+    p_vl.add_argument("out_dir")
+    p_vl.add_argument("--takes", type=int, default=2)
+    p_vl.add_argument("--seed", type=int, default=7)
+
+    p_loop = sub.add_parser("sfx-loop", help="Seamless stereo loop (ambience/music) with equal-power crossfade; bar-snapped with --bpm/--bars")
+    p_loop.add_argument("source")
+    p_loop.add_argument("output")
+    p_loop.add_argument("--length", type=float, default=None)
+    p_loop.add_argument("--xfade", type=float, default=None)
+    p_loop.add_argument("--start", type=float, default=0.0)
+    p_loop.add_argument("--bpm", type=float, default=None)
+    p_loop.add_argument("--bars", type=int, default=None)
+    p_loop.add_argument("--preview", action="store_true")
+    p_loop.add_argument("--no-search", action="store_true", help="music: cut exactly bars*60/bpm at --start (no seam search)")
+
+    p_lib = sub.add_parser("sfx-library", help="Index / search a local sound library and copy matches into a listening page")
+    p_lib.add_argument("action", choices=["index", "search", "pick"])
+    p_lib.add_argument("root", help="library folder (e.g. an unzipped Sonniss GDC bundle)")
+    p_lib.add_argument("rest", nargs="*", help="search: queries...  pick: out_dir then queries...")
+    p_lib.add_argument("--max-dur", type=float, default=None)
+    p_lib.add_argument("--kind", default="other")
+    p_lib.add_argument("--limit", type=int, default=60)
+    p_lib.add_argument("--rebuild", action="store_true")
+
     p_3d = sub.add_parser("image-to-3d", help="Image-to-3D Mesh with smart TripoSR/Hunyuan3D-2/ZeroGPU/Tier-1 routing")
     p_3d.add_argument("image")
     p_3d.add_argument("output_dir")
@@ -274,6 +339,50 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "sfx-audition":
         import sfx_post
         print(json.dumps({"page": str(sfx_post.build_audition_page(Path(args.folder)))}))
+    elif args.cmd == "sfx-reference":
+        import sfx_reference
+        print(json.dumps(sfx_reference.run(args.source, args.out_dir, start=args.start, end=args.end, top=args.top), indent=1))
+    elif args.cmd == "sfx-layer":
+        import sfx_layer
+        rec = json.loads(Path(args.recipe).read_text(encoding="utf-8"))
+        print(json.dumps(sfx_layer.render(rec, Path(args.output), Path(args.base)), indent=1))
+    elif args.cmd == "sfx-board":
+        import sfx_layer
+        spec = json.loads(Path(args.board).read_text(encoding="utf-8"))
+        print(json.dumps(sfx_layer.board(spec, args.out_dir, Path(args.base)), indent=1))
+    elif args.cmd == "music":
+        import music_forge
+        print(json.dumps(music_forge.generate(args.jobs, args.out_dir, takes=args.takes, steps=args.steps,
+                                              seed=args.seed), indent=1))
+    elif args.cmd == "voice-babble":
+        import voice_forge
+        print(json.dumps(voice_forge.babble_to_file(args.text, args.output, f0=args.f0, speed=args.speed,
+                                                    density=args.density, seed=args.seed)))
+    elif args.cmd == "voice-toonify":
+        import voice_forge
+        print(json.dumps(voice_forge.toonify(args.source, args.output, pitch=args.pitch, tempo=args.tempo)))
+    elif args.cmd == "voice-lines":
+        import voice_forge
+        print(json.dumps(voice_forge.lines(args.lines, args.characters, args.out_dir, takes=args.takes,
+                                           seed=args.seed), indent=1))
+    elif args.cmd == "sfx-loop":
+        import sfx_loop
+        print(json.dumps(sfx_loop.run(args.source, args.output, length=args.length, xfade=args.xfade, start=args.start,
+                                      bpm=args.bpm, bars=args.bars, preview=args.preview,
+                                      search=not args.no_search), indent=1))
+    elif args.cmd == "sfx-library":
+        import sfx_library
+        if args.action == "index":
+            d = sfx_library.index(args.root, rebuild=args.rebuild)
+            print(json.dumps({"count": d["count"], "index": str(Path(args.root) / sfx_library.INDEX_NAME)}))
+        elif args.action == "search":
+            hits = sfx_library.search(args.root, args.rest, max_dur=args.max_dur, limit=args.limit)
+            print(json.dumps([{"path": h["path"], "dur_s": h["dur_s"]} for h in hits], indent=0))
+        else:
+            if not args.rest:
+                raise SystemExit("pick needs: out_dir query [query...]")
+            print(json.dumps(sfx_library.pick(args.root, args.rest[0], args.rest[1:], max_dur=args.max_dur,
+                                              kind=args.kind, limit=args.limit), indent=1))
     elif args.cmd == "image-to-3d":
         res = ai_local_bridge.image_to_3d(
             args.image,

@@ -23,7 +23,7 @@ improvising engine rules. When forge's summaries and a domain skill disagree, th
   before editing. Follow `roblox-studio-workflow` for how to edit and prove changes.
 - **CLI:** `python <skill-dir>/scripts/forge_cli.py doctor` on a new device. Use the Python that has
   `requirements.txt` installed and **no `-I` flag** (isolated mode hides the packages). Every command
-  prints JSON: read it. All 28 commands and their arguments: [references/cli_commands.md](references/cli_commands.md).
+  prints JSON: read it. All 37 commands and their arguments: [references/cli_commands.md](references/cli_commands.md).
 - **Blender:** not needed. The CLI runs Blender headless for rigging, decimation, FBX export and 3D icon
   renders. Use `blender-mcp` only for hand edits in a live Blender window.
 - **Uploads publish to the user's Roblox account.** Confirm before the first upload in a session, and never

@@ -1,6 +1,6 @@
 # forge_cli.py command reference
 
-All 28 commands, read from the CLI's own argument parser (2026-12-01). Run as:
+All 37 commands, read from the CLI's own argument parser (2026-12-01). Run as:
 
 ```powershell
 python <skill-dir>/scripts/forge_cli.py <command> [args]
@@ -43,6 +43,15 @@ instead of assuming success. `--mode auto` uses Tier 2 local AI when ready and f
 | `sfx` | `output` `--preset coin\|click\|hit\|explosion\|whoosh\|laser\|powerup\|boss_slam\|roar\|shine\|error` `--prompt "text"` `--duration S` `--pitch 1.0` `--seed N` `--mode auto\|tier1\|tier2` | `.ogg`/`.wav`/`.mp3`. Tier 1 = procedural presets; Tier 2 = Stable Audio Open from `--prompt`, only with `--mode tier2` (gated weights, commercial OK under USD 1M revenue); `auto` stays Tier 1. |
 | `sfx-batch` | `jobs.json` `out_dir` `--takes 3` `--seed 1234` `--mode auto\|tier1\|tier2` | Whole sound list in one go: Stable Audio Open loaded once (tier2) or presets (tier1), N takes each, trimmed/faded/normalised, silent/clipped flagged, `batch_report.json` + `index.html` listening page. See `audio_workflow.md`. |
 | `sfx-audition` | `folder` | Writes `index.html` (play, Keep/Maybe/No, notes, copy picks) for any folder of `.wav/.ogg/.mp3`. |
+| `sfx-reference` | `source` `out_dir` `--start S` `--end S` `--top 40` | Measures a reference gameplay clip's SFX (length, brightness, sub/body/presence/air split) into `reference_report.json`, exports the strongest events as snippets with a listening page. Rough when music/voice are mixed in. |
+| `sfx-library` | `index\|search\|pick` `root` `[out_dir] queries...` `--max-dur S` `--kind` `--limit 60` `--rebuild` | Indexes a local library (any ffmpeg format: 24-bit, float, 96-192 kHz), searches pack/file names (every word of a query must match), and `pick` copies matches as cleaned 44.1 kHz/16-bit previews with a listening page and `library_picks.json` (source paths for licence records). |
+| `sfx-layer` | `recipe.json` `output.wav` `--base DIR` | One layered SFX: file layers (gain, offset, pitch, trim, reverse, high/low-pass) plus synth `thump` (felt low end) and `click` (crisp transient), optional `drive` saturation; cleaned for its kind and loudness-matched. |
+| `sfx-board` | `board.json` `out_dir` `--base DIR` | Sound board: per game moment, copies finalists (cleaned, loudness-matched to the loudest-50 ms target) and renders blend recipes into `<moment>/`, with `board_report.json` (sources, licences, recipes) and a listening page. |
+| `sfx-loop` | `source` `output` `--length S` `--xfade S` `--start S` `--bpm N --bars N` `--preview` | Seamless stereo loop for ambience/music: equal-power crossfade of the tail over the head (music: searches +-5 % around bars*60/bpm and a start near `--start` for the best-matching seam, because generated music drifts from the requested tempo; reports `effective_bpm`; `--no-search` to cut exactly; 40 ms fade); reports `seam_jump` (~1 = inaudible); `--preview` writes the loop twice to hear the seam. |
+| `music` | `jobs.json` `out_dir` `--takes 2` `--steps 8` `--seed 1234` | Original instrumental music with local ACE-Step 1.5 (MIT; own venv under `<AI dir>/repos/ACE-Step-1.5`, turbo model, CPU offload; 8 GB GPU: ~1-2 min per 60 s take after the one-time ~9.4 GB model download). Jobs: `name, caption, bpm, key, duration`. Writes stereo WAVs + listening page; loop with `sfx-loop --bpm --bars`. |
+| `voice-babble` | `text` `output` `--f0 400` `--speed 1.0` `--density 2.2` `--seed 3` | Cozy vowel-blip NPC "speech" made in code (no real voice, language-free); f0 sets the character (high ~520, mid ~380, low ~240). |
+| `voice-toonify` | `source` `output` `--pitch 1.33` `--tempo 1.08` | Makes a voice clip toony: pitch and formants up together (ffmpeg rubberband), brighter; use it to build a character's reference voice. |
+| `voice-lines` | `lines.json` `characters.json` `out_dir` `--takes 2` `--seed 7` | Chatterbox (MIT, `<AI dir>/.venv_tts`) performs each line in its character's reference voice (`voice_ref`, `exaggeration`, `cfg` per character); peak-limited to -1 dBFS; Perth AI watermark kept; listening page. |
 
 ## 3D meshes, rigs and animation
 

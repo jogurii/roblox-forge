@@ -339,8 +339,11 @@ def check_tier2_status() -> Dict[str, Any]:
             diffusers_ok = False
             if ai_py:
                 try:
-                    chk = subprocess.run([str(ai_py), "-c", "from diffusers import StableAudioPipeline"],
-                                         capture_output=True, timeout=60, env=_ai_subprocess_env())
+                    # find_spec only: a full `import diffusers` can take over a minute cold and caused false "not ready".
+                    probe = ("import importlib.util as u, sys; "
+                             "sys.exit(0 if all(u.find_spec(m) for m in ('diffusers', 'torchsde', 'transformers')) else 1)")
+                    chk = subprocess.run([str(ai_py), "-c", probe], capture_output=True, timeout=60,
+                                         env=_ai_subprocess_env())
                     diffusers_ok = chk.returncode == 0
                 except Exception:
                     diffusers_ok = False

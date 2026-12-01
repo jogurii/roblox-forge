@@ -9,6 +9,8 @@ Supports a **Mixed Tier 1 + Tier 2 architecture**:
   - **`UniRig`** (universal neural rigging + skin weights + automatic `src.inference.merge` texture preservation)
   - **`MoMask`** (`text-to-motion` `.bvh` -> auto-baked Roblox R15 `.fbx` via headless `bpy` / `blender`)
   - **`Stable Audio Open 1.0`** (text-to-SFX, opt-in with `--mode tier2`; Stability AI Community Licence)
+  - **`ACE-Step 1.5`** (instrumental music, `music`) and **`Chatterbox`** (NPC voice lines, `voice-lines`), both MIT
+  - Sound workflow tools: `sfx-batch`, `sfx-board`, `sfx-layer`, `sfx-loop`, `sfx-library`, `sfx-reference`, `voice-babble`, `voice-toonify`
 
 ### What Apps Do You Need Open?
 - **Roblox Studio:** **Yes** — open your target place with Studio MCP enabled so the AI can build maps, write scripts, run `PlaytestBot`, and capture screenshots. *(Offline icon, 3D mesh, audio, and Open Cloud uploads work without Studio open.)*
@@ -79,6 +81,8 @@ RobloxForge's own code is MIT. It bundles no third-party code or model weights: 
 | [UniRig](https://github.com/VAST-AI-Research/UniRig) (VAST AI) | auto-rigging and skin weights | MIT |
 | [MoMask](https://github.com/EricGuo5513/momask-codes) (Guo et al., CVPR 2024) | text-to-motion | code MIT; checkpoints trained on HumanML3D / AMASS (research terms) |
 | [Stable Audio Open 1.0](https://huggingface.co/stabilityai/stable-audio-open-1.0) (Stability AI) | text-to-SFX, opt-in with `--mode tier2` | **Stability AI Community Licence: commercial use OK under USD 1M yearly revenue**; gated download |
+| [ACE-Step 1.5](https://github.com/ACE-Step/ACE-Step-1.5) | instrumental music (`music`), own venv | MIT |
+| [Chatterbox](https://github.com/resemble-ai/chatterbox) (Resemble AI) | NPC voice lines (`voice-lines`), own venv; outputs carry an inaudible Perth watermark | MIT |
 | [rembg](https://github.com/danielgatis/rembg) | optional background removal | MIT (default u2net model Apache-2.0) |
 | [Blender](https://www.blender.org) (`bpy`), [FFmpeg](https://ffmpeg.org) | rigging, renders, audio encoding | GPL / LGPL-GPL, run as separate programs |
 | OpenCV, NumPy, SciPy, Pillow, requests, gradio_client, mcp, PyTorch | Tier 1 and Tier 2 runtime | Apache-2.0 / BSD / MIT-CMU / MIT |

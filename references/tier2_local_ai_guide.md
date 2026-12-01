@@ -3,6 +3,12 @@
 Tier 2 models are free to download and **100% optional**: **Tier 1** works everywhere with zero AI model downloads.
 They are not all open source, and some limit commercial use. Check before shipping their output in a game:
 - **Stable Audio Open 1.0** (`stabilityai/stable-audio-open-1.0`, run through `diffusers`): Stability AI Community Licence, commercial use allowed for individuals/organisations under USD 1M yearly revenue (enterprise licence above). Gated download: the user accepts the licence on Hugging Face and logs in with their own token. `sfx --mode auto` never uses it; pass `--mode tier2` to opt in. (Replaced AudioGen on 2026-12-01: AudioGen weights are non-commercial and its output sounds like real-world recordings.)
+- **Chatterbox** (Resemble AI, `chatterbox-tts`): MIT licence, commercial OK; runs in its own venv `<AI dir>/.venv_tts`
+  (Python 3.11). Its Perth watermarker needs `pkg_resources`: install `setuptools<81` into that venv if loading fails
+  with `'NoneType' object is not callable`. Used by `voice-lines`.
+- **F5-TTS**: code MIT but pretrained weights CC-BY-NC (non-commercial): tests only.
+- **ACE-Step 1.5** (music): MIT; own venv inside `<AI dir>/repos/ACE-Step-1.5` (`uv sync`); ~9.4 GB of models in its
+  `checkpoints/` on first use. Used by `music`.
 - **Hunyuan3D-2 / 2mini**: Tencent Hunyuan 3D 2.0 Community License. Not valid in the EU, UK or South Korea; large products need a separate Tencent license; acceptable-use policy applies.
 - **MoMask**: code MIT; pretrained checkpoints are trained on HumanML3D (built from AMASS, research terms).
 - **TripoSR**, **UniRig**: MIT.

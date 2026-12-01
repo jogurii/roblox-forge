@@ -25,12 +25,33 @@ SILENT_RMS_DB = -45.0
 TARGET_PEAK_DB = -1.0
 
 
+def _read_via_ffmpeg(path: Path) -> Tuple[np.ndarray, int]:
+    """Float / exotic WAVs (format 3, WAVE_FORMAT_EXTENSIBLE float) that the wave module rejects."""
+    import subprocess
+    import tempfile
+    import sfx_forge
+    ff = sfx_forge._find_ffmpeg()
+    if not ff:
+        raise RuntimeError(f"cannot read {path}: not 16/24/32-bit PCM and ffmpeg not found")
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td) / "pcm.wav"
+        subprocess.run([ff, "-y", "-loglevel", "error", "-i", str(path), "-sample_fmt", "s16", str(tmp)], check=True)
+        return read_wav(tmp)
+
+
 def read_wav(path: Path) -> Tuple[np.ndarray, int]:
-    with wave.open(str(path)) as w:
-        n, sr, ch, sw = w.getnframes(), w.getframerate(), w.getnchannels(), w.getsampwidth()
-        raw = w.readframes(n)
+    try:
+        with wave.open(str(path)) as w:
+            n, sr, ch, sw = w.getnframes(), w.getframerate(), w.getnchannels(), w.getsampwidth()
+            raw = w.readframes(n)
+    except wave.Error:
+        return _read_via_ffmpeg(path)
     if sw == 2:
         a = np.frombuffer(raw, dtype="<i2").astype(np.float64) / 32768.0
+    elif sw == 3:  # 24-bit PCM (pro libraries): sign-extend 3-byte little-endian samples
+        b = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 3).astype(np.int32)
+        v = b[:, 0] | (b[:, 1] << 8) | (b[:, 2] << 16)
+        a = np.where(v & 0x800000, v - 0x1000000, v).astype(np.float64) / 8388608.0
     elif sw == 4:
         a = np.frombuffer(raw, dtype="<i4").astype(np.float64) / 2147483648.0
     else:
@@ -98,8 +119,35 @@ def clean(a: np.ndarray, sr: int, kind: str = "other", gate_db: float = -40.0,
     return a
 
 
+STEREO_KINDS = ("ambience", "music")
+
+
+def _clean_stereo(src: Path, dst: Path, kind: str) -> Dict[str, Any]:
+    """Ambience/music keep their stereo width: no trimming (beds are continuous), peak -1 dBFS, light fades."""
+    import sfx_loop
+    a = sfx_loop.read_stereo(src)
+    sr = sfx_loop.SR
+    raw = quality_flags(a.mean(axis=1), sr)
+    if "silent" not in raw["flags"]:
+        a = a - a.mean(axis=0)
+        cap = int(KIND_MAX_S.get(kind, 600) * sr)
+        a = a[:cap]
+        f = min(a.shape[0] // 4, int(0.05 * sr))
+        if f > 1:
+            a[:f] *= np.linspace(0, 1, f)[:, None]
+            a[-f:] *= np.linspace(1, 0, f)[:, None]
+        a = a * (10 ** (TARGET_PEAK_DB / 20) / (np.abs(a).max() + 1e-9))
+    sfx_loop.write_stereo(dst, a)
+    raw["clean_dur_s"] = round(a.shape[0] / sr, 3)
+    raw["channels"] = 2
+    return raw
+
+
 def clean_wav(src: Path, dst: Optional[Path] = None, kind: str = "other") -> Dict[str, Any]:
-    """Clean `src` (in place unless `dst`), return quality report of the RAW take plus the cleaned length."""
+    """Clean `src` (in place unless `dst`), return quality report of the RAW take plus the cleaned length.
+    One-shot SFX become mono (positional 3D sounds need mono); ambience and music stay stereo."""
+    if kind in STEREO_KINDS:
+        return _clean_stereo(Path(src), Path(dst or src), kind)
     a, sr = read_wav(src)
     raw = quality_flags(a, sr)
     out = clean(a, sr, kind) if "silent" not in raw["flags"] else a
