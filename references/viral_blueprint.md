@@ -8,7 +8,7 @@ Design depth lives in `roblox-game-design` and `roblox-player-psychology`; code 
 ## 1. Core Loop & Viral Retention Hooks
 
 - **Zero-Wait First 5 Seconds:** Spawn players directly looking at an unmistakable landmark + glowing **3D floor chevron path** to their first action (`Collect` / `Hatch` / `Buy` / `Train`). Avoid blocking newcomers behind multi-page text tutorials.
-- **Readable "Envy Window":** Make other players' achievements physically visible in the world (oversized carried prizes, glass-walled bases, glowing aura variants, giant floating `$/s` tags). Social visibility turns neighbors into organic competition.
+- **Readable "Envy Window":** Make other players' achievements physically visible in the world (oversized carried prizes, glass-walled bases, glowing aura variants, giant floating `$/s` tags). Social visibility turns neighbors into organic competition. Keep it about pride, not pressure: nothing a player can only get by paying should be the main thing on show.
 - **Anticipation -> RNG Spike -> Flex Loop:**
   1. Quick tactile loop (`10–25s` cycle): active skill input (`Timing Bar`, `Dodge`, `Sneak`, `Tap Multiplier`) → collectible reward.
   2. Unpredictable rarity/mutation roll (`Normal`, `Shiny`, `Golden`, `Crystal`, `Cosmic`, `Titan Scale`) with staged reveal tension (`3x` shake risers + audio escalation + bright flash reveal).
@@ -37,10 +37,10 @@ Design depth lives in `roblox-game-design` and `roblox-player-psychology`; code 
 - **World Streaming & Camera Hygiene:**
   - Enable `Workspace.StreamingEnabled = true` (`ModelStreamingBehavior = Improved`) for medium/large maps; mark essential hub/teleport anchors cleanly.
   - Disable `CastShadow` on small repeating props, stud grass tiles, fences, and decorative trim.
-  - **`PopperCam` Anti-Clip:** Large walkable ground/walls = `CanCollide = true`; small foliage, debris, fences, and VFX parts = `CanCollide = false, CanQuery = false`.
 - **Cross-Platform Input & UI:**
-  - **Mobile-First:** Test `Phone` Device Emulator first; keep center `65%` clear; touch buttons `>= 44×44px` (`Scale` sizing + `UIAspectRatioConstraint`); stay outside `GuiService:GetGuiInset()` and bottom thumbstick/jump areas.
-  - **Console (Gamepad):** Set `Selectable = true` on every interactive menu card/tab/close button, bind `B`/`Circle` to close modals (`ContextActionService` / `UserInputService`), verify focus navigation reaches every purchase/equip action.
+  - UI and input rules: `roblox-gui` and `roblox-input`. Layout is planned per device in Phase 1b and proven with
+    `ForgeLayoutCheck` on the device matrix ([task_loop.md](task_loop.md)).
+  - Camera anti-clip (`PopperCam`) collider rules: [reference_driven_workflow.md](reference_driven_workflow.md) Step 3.
   - **Low-GFX Toggle:** Include a 1-click Settings toggle cutting particle `Rate` by `60%`, disabling non-essential `Highlight`/glow trails, and reducing debris for low-end phones.
 
 ---

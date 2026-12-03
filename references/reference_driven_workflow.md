@@ -4,9 +4,9 @@ Use this workflow whenever a user shares **reference images, gameplay screenshot
 
 ## Step 0: Get the Reference
 
-- Screenshots or clips the user attached: use them directly.
-- A video link: download it with the `yt-dlp` skill (ask the user first; downloads need permission), into the project's `assets/` folder.
-- Then measure it with the `kinearc` skill: `extract_full_motion.py` (timing, cuts), `measure_shapes_colors.py` (HUD proportions, palette), `extract_audio_style.py` (mix, quiet space). Write the numbers down; they become the project's style profile (`styles/<name>.md`).
+Get and measure it as in SKILL.md Phase 1 (`yt-dlp` with permission, then `kinearc`); the numbers become the
+project's style profile (`styles/<name>.md`) and the approved files go in the approved register ([task_loop.md](task_loop.md)).
+A reference gives style and motion; plan the layout for real Roblox screens.
 
 ## Step 1: Deconstruct the Reference (Before Coding)
 
@@ -23,8 +23,8 @@ Inspect visual frames / clips and write down concrete observations instead of va
 
 ## Step 2: Respect Project Scope & Style Lock
 
-- **New Game:** Establish `StarterGui`, `ReplicatedStorage`, `ServerScriptService`, `StarterPlayerScripts`, lighting, and map blocks cleanly with modular scripts (server authority + client juice).
-- **Existing Game Upgrade:** Audit existing scripts & workspace **first** (`script_grep`, `search_game_tree`, `get_console_output`). Never wipe working progression systems or override an established surface aesthetic unless the user asks for a full re-theme.
+Existing game: inventory first and never wipe working progression or an established look unless the user asks
+for a re-theme (SKILL.md "Build plan").
 
 ## Step 3: Camera & Collision Hygiene (`PopperCam` Best Practices)
 
@@ -34,9 +34,4 @@ Third-person Roblox cameras clip or zoom awkwardly if world floor/wall colliders
 
 ## Step 4: Live Studio Evidence Gate
 
-Follow `roblox-studio-workflow` (verification ladder and evidence report). Forge adds two checks:
-1. `ForgeCompatAudit` (`compat-luau`) across Phone, Tablet, Console and Desktop.
-2. `ForgePlaytestBot` (`playtest-bot`) driven through `execute_luau` to cycle every modal, drawer and menu.
-
-Capture `screen_capture` at hero angles and during active effects, inspect the images, and return Studio
-to Edit mode when done.
+SKILL.md Phase 6, including the side-by-side with the reference and the UI gate.

@@ -21,8 +21,7 @@ Never upload raw high-poly neural meshes (`50k–200k` tris) straight into Roblo
 
 ## 2. Persistence, Session Locking & Offline Progress
 
-- **DataStore Reliability:** Wrap all `GetAsync` / `SetAsync` / `UpdateAsync` calls in `pcall` + exponential retry backoff; detect Studio API-disabled (`StudioAccessToApisNotAllowed`) cleanly with an in-memory session fallback so local Playtests never crash.
-- **Session Locking:** Use `ProfileStore` (or `UpdateAsync` lock stamps + `game:BindToClose()` flushing) before granting trades, hatches, or currency so server-hopping cannot duplicate items.
+- **Saves, retries and session locks:** follow `roblox-data` (ProfileStore). Forge adds only the offline formula below.
 - **Offline Progress Formula (*"GROWS OFFLINE"* Pattern):**
   - Save `lastSeenUnix = os.time()` inside the player profile on save & `PlayerRemoving`.
   - On load: `elapsed = math.clamp(os.time() - lastSeenUnix, 0, MAX_OFFLINE_SEC)` (e.g. `12–24h` cap) → compute accrued cash/growth server-side and display a juicy **"WELCOME BACK! +$XX"** reward popup.
@@ -31,7 +30,7 @@ Never upload raw high-poly neural meshes (`50k–200k` tris) straight into Roblo
 
 ## 3. Server Security & Exploit Hardening
 
-- **Zero Client Trust:** Never accept price, currency delta, rarity, damage, or cooldown bypass from client remotes. Client sends *intent only* (`{ action = "buy", itemId = "egg_3" }`); server validates `typeof(...)`, ownership, proximity (`magnitude <= maxReach + latencyBuffer`), and per-player token-bucket rate limits.
+- **Remotes:** intent only from the client, server validates everything: follow `roblox-networking` and `roblox-security`.
 - **Steal / Raid / Trade Integrity:** When a game allows stealing or trading units between bases:
   - Lock the item atomically on the server (`ownerLock`) the moment the heist/trade starts so two exploiters cannot pick up the same unit in the same frame.
   - Validate player walkspeed & max travel distance on heist completion rather than letting teleport scripts complete instantly.
@@ -42,10 +41,14 @@ Never upload raw high-poly neural meshes (`50k–200k` tris) straight into Roblo
 ## 4. Viral Retention, Social Hooks & Monetization
 
 - **Social Co-Play Multiplier:** Expose visible server incentives like **`Friend Boost: +10% per Friend`** right below main currency (`Steal a Brainrot` pattern) to incentivize organic friend invites.
-- **Event FOMO & Rare Drop Broadcasts:**
-  - Timed server/live events (e.g., *Blood Moon*, *Lucky 2x Hour*, *Admin Weather*) with countdown timers visible cleanly on HUD/Discovery thumbnails.
-  - Server-wide chat/banner celebration when any player hits a Mythic/Secret/Shiny variant + **pity bar** ensuring casual players hit an exciting milestone before churning.
-- **Idempotent Robux Purchases:** Store processed `PurchaseId`s in the player save inside `MarketplaceService.ProcessReceipt` and return `Enum.ProductPurchaseDecision.PurchaseGranted` ONLY after durable save confirmation.
+- **Events and rare-drop moments:**
+  - Timed server events (a lucky hour, special weather) with honest countdowns that match the real end time.
+  - A server-wide banner when someone hits a very rare variant, plus a **pity bar** so casual players reach an exciting
+    milestone. Show the pity progress; never hide odds.
+- **Fair shop rule:** every Robux offer must look and feel fair. No fake timers, no "only N left" that isn't true,
+  no pay-to-skip on things that feel like core fun, no paid random items for players whose policy restricts them.
+  Check offers with `roblox-player-psychology` (dark-pattern audit) and build purchases with `roblox-monetization`.
+- **Purchases:** grant only after a durable save, idempotent by `PurchaseId`: `roblox-monetization` and Studio `rbx-process-receipt-misuse`.
 
 ---
 
@@ -61,4 +64,4 @@ Never upload raw high-poly neural meshes (`50k–200k` tris) straight into Roblo
 - **FTUE Funnel Telemetry (`AnalyticsService`):** Track `LogOnboardingFunnelStepEvent` across steps `1..5` (`Joined -> Entered Base -> First Action/Hatch -> First Upgrade -> Rebirth/Raid`) + `LogEconomyEvent` for cash sources/sinks.
 - **Cross-Server Leaderboards:** Use `OrderedDataStore` refreshed cleanly every `60–120s` (never per player tick!) + surface top earners visibly in the hub.
 - **Localization-Safe UI:** Enable `AutoLocalize = true` where appropriate, wrap text containers with `AutomaticSize` / `TextScaled` + `UITextSizeConstraint`, and keep `15–20%` extra horizontal margin in pills/headers so Spanish/Portuguese/Indonesian strings never overflow.
-- **Pre-Publish Checklist:** Set sane `Workspace.FallenPartsDestroyHeight`, confirm `RespectFilteringEnabled`, strip any Studio-only free-grant test hooks, and verify mobile + console + desktop Playtests pass with `0` console errors.
+- **Release:** `roblox-publish-checklist`.

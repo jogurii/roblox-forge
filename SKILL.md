@@ -50,7 +50,8 @@ layout, placement and composition.
 ## Build plan
 
 Run the phases that apply. For an existing game, inventory first (`search_game_tree`, `script_grep`,
-`get_console_output`) and never break working saves or progression.
+`get_console_output`) and never break working saves or progression. Work task by task with an owner gate per
+task: [references/task_loop.md](references/task_loop.md) (brief, checkpoint, implement, evidence, review, gate).
 
 ### Phase 1: Reference and blueprint
 - Get the reference: attached images/clips, or a video link via the `yt-dlp` skill (ask first).
@@ -60,12 +61,25 @@ Run the phases that apply. For an existing game, inventory first (`search_game_t
   forge's genre patterns are in [references/viral_blueprint.md](references/viral_blueprint.md).
 - Plan desktop, phone and console UI from the start, not as an afterthought.
 
+### Phase 1b: Decide before you build
+Each item skipped here came back as a rejected round later. Get these approved first (checklist in
+[references/task_loop.md](references/task_loop.md)):
+- **Approved register:** every creative pick with the path of the approved file. Briefs cite those files;
+  reports show new vs approved side by side. A mock gives style and motion, not layout.
+- **Layout per device** from measured Roblox UI (top bar row, safe insets, touch jump and stick) and the
+  12-size device matrix.
+- **Interaction states** for every button (hover, focus, press, release, idle, attention) on mouse, touch, gamepad.
+- **Icon pipeline** (high-res, smooth edges, upload OK) instead of emoji or live-3D stand-ins.
+- **Economy table** (time to each milestone) shown to the owner before systems are built.
+
 ### Phase 2: World and systems
 - Map layout, scale, sightlines and prop variation: [references/map_building.md](references/map_building.md)
   with `roblox-building` and `roblox-lighting`.
 - Architecture, saves, remotes and economy: `roblox-architecture`, `roblox-data`, `roblox-networking`,
   `roblox-security`, `roblox-simulator-economy`. Forge-only patterns (offline progress, steal/trade locks,
   poly budgets): [references/production_systems.md](references/production_systems.md).
+- Robux offers: look for fair shop chances in every system, and apply the fair shop rule in
+  `production_systems.md` §4 (honest timers, visible odds, no pay-to-skip core fun).
 
 ### Phase 3: Assets
 Go down the sourcing ladder and stop at the first good result
@@ -112,16 +126,24 @@ Bring FBX files into Studio with Studio's `rbx-import-asset` skill, or `upload -
 
 ### Phase 6: Prove it
 Follow `roblox-studio-workflow`'s verification ladder and report what ran and what didn't. Forge adds:
+- **UI gate (pass/fail, required for any UI change):** `scripts/luau/ForgeLayoutCheck.luau` on every size of the
+  device matrix, panels closed and each open (no overlap, nothing clipped incl. studs and shadows, nothing under
+  Roblox UI, touch targets >= 44 px), plus `python <skill-dir>/scripts/ui_placeholder_lint.py <sources>`.
+  A good audit score alone has let overlaps through.
 - `ForgeCompatAudit` (`compat-luau`): UI score across Phone, Tablet, Console and Desktop.
 - `ForgePlaytestBot` (`playtest-bot`): cycles every modal, drawer and menu, including gamepad focus.
 - Studio skills: `rbx-device-simulator-lua` (device screenshots), `rbx-unit-test`, `rbx-debug`,
   `rbx-perf-profiling`, `rbx-luau-heap-profiling`, `rbx-scene-analysis`, `rbx-network-simulator`.
+- Look check: new vs approved reference side by side, in the report, before telling the owner it matches.
+- Checkpoints without git or Rojo: `save_place`, then `python <skill-dir>/scripts/rbxl_sources.py <place.rbxl> <out>`
+  and `diff -ruN` two snapshots for review.
 - Before publishing: `roblox-publish-checklist`. Return Studio to Edit mode when done.
 
 ## Reference files
 
 | File | Use for |
 |---|---|
+| [task_loop.md](references/task_loop.md) | Task loop, approved register, helper contract, Phase 1b checklist, Studio gotchas |
 | [cli_commands.md](references/cli_commands.md) | Every CLI command and argument |
 | [asset_sourcing.md](references/asset_sourcing.md) | Reuse vs Studio generation vs local AI vs code |
 | [brick_creatures.md](references/brick_creatures.md) | Brick-built creatures: spec format, render, Parts builder |
