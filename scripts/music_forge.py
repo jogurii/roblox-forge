@@ -71,7 +71,7 @@ def generate(jobs_path: str, out_dir: str, takes: int = 2, steps: int = 8, seed:
         raise RuntimeError(f"ACE-Step 1.5 not installed at {env['repo']} (see music_forge.py docstring)")
     out = Path(out_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    jobs: List[Dict[str, Any]] = json.loads(Path(jobs_path).read_text(encoding="utf-8"))
+    jobs: List[Dict[str, Any]] = json.loads(Path(jobs_path).read_text(encoding="utf-8-sig"))
     spec = out / "_music_jobs.json"
     runner = out / "_music_runner.py"
     spec.write_text(json.dumps({"repo": str(env["repo"]), "out": str(out), "jobs": jobs, "takes": takes,

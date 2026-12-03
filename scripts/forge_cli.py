@@ -344,11 +344,11 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(sfx_reference.run(args.source, args.out_dir, start=args.start, end=args.end, top=args.top), indent=1))
     elif args.cmd == "sfx-layer":
         import sfx_layer
-        rec = json.loads(Path(args.recipe).read_text(encoding="utf-8"))
+        rec = json.loads(Path(args.recipe).read_text(encoding="utf-8-sig"))
         print(json.dumps(sfx_layer.render(rec, Path(args.output), Path(args.base)), indent=1))
     elif args.cmd == "sfx-board":
         import sfx_layer
-        spec = json.loads(Path(args.board).read_text(encoding="utf-8"))
+        spec = json.loads(Path(args.board).read_text(encoding="utf-8-sig"))
         print(json.dumps(sfx_layer.board(spec, args.out_dir, Path(args.base)), indent=1))
     elif args.cmd == "music":
         import music_forge

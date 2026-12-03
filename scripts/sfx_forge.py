@@ -360,7 +360,7 @@ def generate_sfx_batch(jobs_path: str, out_dir: str, takes: int = 3, seed: int =
     import ai_local_bridge
     import sfx_post
 
-    jobs = json.loads(Path(jobs_path).read_text(encoding="utf-8"))
+    jobs = json.loads(Path(jobs_path).read_text(encoding="utf-8-sig"))
     out = Path(out_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
     report: Dict[str, Any] = {"items": [], "mode": mode, "takes": takes, "seed": seed}

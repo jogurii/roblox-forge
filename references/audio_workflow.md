@@ -26,7 +26,7 @@ Write a short sound brief and get the owner's yes:
 Never: another game's sounds, recognisable franchise sounds or melodies, CC-BY-NC/ND material in a monetised game.
 Keep `assets/sfx/credits.json` (file -> source, author, licence, URL).
 Local libraries: unzip outside cloud-synced folders, then `sfx-library index <root>` and `sfx-library pick <root> <out> <words...>`
-to hear candidates. Note: a Sonniss GDC year is a *sampler* (2026: 347 files, 3-4 per supplier pack), so expect a handful of
+to hear candidates. **Check already-indexed local libraries first** (e.g. `<AI_DIR>/libraries` with single-word queries like `pop`, `wood`, `whoosh`, `ui`) and blend them with `sfx-layer` before running slow GPU AI SFX generation: studio library hits layered via `sfx-layer` are faster and cleaner for stylized/cartoon game sounds. Pass the parent folder that holds `_kinearc_sfx_index.json` as `<root>`. Note: a Sonniss GDC year is a *sampler* (2026: 347 files, 3-4 per supplier pack), so expect a handful of
 sounds per style; older years (2015-2024) add more under their own licence version.
 
 ## 3. Make takes, clean them, let the owner listen
@@ -67,9 +67,11 @@ Ultra-short clicks (< 50 ms) read lower on the 50 ms loudness window: that is ex
   cut to 20-30 s seamless loops with `sfx-loop src out --length 30 --xfade 2 --preview`; aim for `seam_jump` < ~3.
   One bed per area (hub, each route), plus a night variant if the game has day/night.
 - Music: `forge_cli.py music jobs.json out` (ACE-Step 1.5, MIT, instrumental, runs on an 8 GB GPU with CPU offload).
-  Caption = style, instruments, mood (+ bpm/key fields); never name another game, franchise or composer. Skip the intro
-  and loop on whole bars: `sfx-loop take.wav loop.wav --bpm 112 --bars 16 --start <4 bars> --preview`; `sfx-loop` searches for the real
-  tempo and the best seam (ACE-Step drifted 136 -> 135.06 BPM in testing: a fixed cut stumbled). Still judge by ear.
+  Caption = style, instruments, mood (+ bpm/key fields); never name another game, franchise or composer.
+  - **The 2-3 Instrument Rule (critical for ACE-Step 1.5):** Never cram 5-7 instruments into one prompt — the model layers them all at once and sounds cluttered/random. Pick **2-3 instruments with distinct roles** (1 lead melody + 1 steady chord/pluck bed + optional light pulse), match BPM strictly to gameplay pace (e.g. `75-90 BPM` for chill/cozy puzzle games, not `110+`), and explicitly exclude unwanted instruments (`no guitar, no ukulele, no busy percussion`) when targeting traditional or regional styles so the model does not drift into generic pop.
+  - Always listen to generated takes yourself (and let the owner audition) before wiring into the game; check both musical fit and loop seam.
+  - Skip the intro and loop on whole bars: `sfx-loop take.wav loop.wav --bpm 112 --bars 16 --start <4 bars> --preview`; `sfx-loop` searches for the real
+    tempo and the best seam (ACE-Step drifted 136 -> 135.06 BPM in testing: a fixed cut stumbled). Still judge by ear.
 - Music for long sessions: 30 s loops repeat ~100x an hour. Prefer 2-3 min tracks with A/B sections looped at 60-120 s,
   a music volume slider/mute in Settings, and calm vs energetic variants per area. Reuse the game's signature motif across tracks.
 - Overworld feel (a common owner wish): music carries the mood; ambience is a quiet stylized layer (soft bed + sparse cute
@@ -91,6 +93,7 @@ Ultra-short clicks (< 50 ms) read lower on the 50 ms loudness window: that is ex
 Upload only picked files, after the owner OKs the upload (`forge_cli.py upload`), record ids in one registry
 (e.g. a `Sfx` module), and keep the licence/credit line next to each id. Add +-5 % pitch variance and repeat throttles
 in code (`roblox-audio`).
+- **Smooth BGM entry & 3-mode mix balance:** Never jump-start continuous `-15 LUFS` BGM at full volume mid-beat on first tap. Fade in over `1.5-2.0 s` (ideally with a low-pass sweep opening from `~400 Hz -> 18 kHz` bridged by a short welcome chime). Drop BGM roughly `-6 dB` when transitioning from Title/Main Menu into active Gameplay so short `150 ms` SFX (drop, bounce, merge, click) stay crisp in front, and mellow BGM further inside Pause/modal menus.
 
 ## Backlog (known gaps)
 - AudioGen was removed: non-commercial weights, and its output sounds like real-world recordings.

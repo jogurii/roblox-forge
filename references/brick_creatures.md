@@ -34,6 +34,12 @@ Files are in `scripts/creatures/` of this skill.
    --name PanelTile --asset-type Decal`, then resolve the Decal to its Image ID in Studio
    (`InsertService:LoadAsset(decalId)` → the Decal's `Texture`).
 5. **Convert to Luau:** `python scripts/creatures/specs_to_luau.py <specs_dir> CreatureSpecs.luau rbxassetid://<imageId>`.
+
+**Loading big generated modules into Studio without pasting them:** serve the output folder with
+`python -m http.server 8765 --bind 127.0.0.1`, set `HttpService.HttpEnabled = true` in the (test) place, then in
+`execute_luau` set `ModuleScript.Source = HttpService:GetAsync("http://127.0.0.1:8765/<file>.luau")`. Saves pasting
+tens of KB through the MCP call. Turn HttpEnabled back off afterwards in a real place. Note: `execute_luau` cannot
+write `Lighting.Technology` (needs RobloxScript capability); set it by hand in Properties.
 6. **Put both modules in Studio** (`CreatureSpecs` + `CreatureBlockBuilder.luau`, same folder) with `multi_edit`.
    Studio's assistant HTTP allowlist blocks fetching from localhost; don't change that setting, paste instead.
 7. **Build and review:** `require(Builder).build(name, CFrame)` → Model facing -Z, feet on the pivot, all parts

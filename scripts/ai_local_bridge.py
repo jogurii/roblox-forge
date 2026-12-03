@@ -63,6 +63,7 @@ def _ai_subprocess_env() -> Dict[str, str]:
     env["UV_CACHE_DIR"] = str(p["uv_cache"])
     env["PIP_CACHE_DIR"] = str(p["cache"] / "pip")
     env["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
+    env.setdefault("HF_HUB_DISABLE_XET", "1")
     return env
 
 
@@ -427,15 +428,17 @@ def run_tier2_stable_audio_batch(jobs: List[Dict[str, Any]], out_dir: str, takes
     out = Path(out_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
     spec = out / "_stable_audio_jobs.json"
+    cached = (_ai_paths()["hf_home"] / "hub" / f"models--{STABLE_AUDIO_MODEL.replace('/', '--')}").is_dir()
     spec.write_text(json.dumps({"jobs": jobs, "takes": int(takes), "seed": int(seed), "steps": int(steps),
-                                "model": STABLE_AUDIO_MODEL, "negative": STABLE_AUDIO_NEGATIVE}), encoding="utf-8")
+                                "model": STABLE_AUDIO_MODEL, "negative": STABLE_AUDIO_NEGATIVE,
+                                "local_only": cached}), encoding="utf-8")
     py_code = f"""
 import json, wave, torch, numpy as np
 from pathlib import Path
 from diffusers import StableAudioPipeline
-spec = json.loads(Path({str(spec)!r}).read_text(encoding="utf-8"))
+spec = json.loads(Path({str(spec)!r}).read_text(encoding="utf-8-sig"))
 out = Path({str(out)!r})
-pipe = StableAudioPipeline.from_pretrained(spec["model"], torch_dtype=torch.float16).to("cuda")
+pipe = StableAudioPipeline.from_pretrained(spec["model"], torch_dtype=torch.float16, local_files_only=bool(spec.get("local_only"))).to("cuda")
 pipe.set_progress_bar_config(disable=True)
 sr = int(pipe.vae.sampling_rate)
 res = []

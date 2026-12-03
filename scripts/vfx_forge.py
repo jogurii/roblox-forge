@@ -219,7 +219,7 @@ def _render_vfx_array(preset: str, size: int = 512, seed: int = 42, phase: float
         raw = rng.uniform(0.0, 1.0, (size, size)).astype(np.float32)
         horiz = cv2.GaussianBlur(raw, (max(3, (size // 6) | 1), max(3, (size // 42) | 1)), 0)
         horiz = (horiz - horiz.min()) / max(1e-5, float(horiz.max() - horiz.min()))
-        v_env = np.exp(-((ny / 0.55) ** 2.4))
+        v_env = np.exp(-((np.abs(ny) / 0.55) ** 2.4))
         band = np.clip((horiz ** 1.8) * 1.45, 0.0, 1.0) * v_env
         return np.clip(band, 0.0, 1.0)
 
