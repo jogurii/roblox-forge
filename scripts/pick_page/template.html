@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UI picks</title>
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Fredoka:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1f1d47;--blue:#2f7cf6;--green:#2fb856;}
+*{box-sizing:border-box}
+body{margin:0;background:#b9d7ef;font-family:"Fredoka","Trebuchet MS",sans-serif;font-weight:600;color:var(--ink)}
+header{position:sticky;top:0;z-index:20;background:#b9d7ef;padding:10px 20px 8px;border-bottom:4px solid var(--ink)}
+h1{font-family:"Luckiest Guy",Impact,sans-serif;font-weight:400;font-size:30px;margin:0}
+.top{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+#saved{font-size:15px;background:#fff;border:3px solid var(--ink);border-radius:10px;padding:3px 12px}
+#saved.ok{background:#c9f5d4}#saved.err{background:#ffd0d0}#saved.busy{background:#fff3c4}
+button{font-family:inherit;font-weight:600;font-size:15px;padding:6px 14px;border-radius:10px;border:3px solid var(--ink);background:#fff;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+button:active{transform:translateY(3px);box-shadow:none}
+button.on{background:var(--blue);color:#fff}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+nav button{font-size:16px}
+main{padding:14px 20px 90px;max-width:1500px}
+section{display:none}section.show{display:block}
+iframe{width:100%;border:0;display:block;min-height:500px;background:transparent}
+.cbox{margin:14px 0;background:#fff;border:3px solid var(--ink);border-radius:12px;padding:10px 14px;max-width:1000px}
+.cbox label{font-size:17px;display:block;margin-bottom:6px}
+textarea,input[type=text]{width:100%;font:500 16px Fredoka,sans-serif;color:var(--ink);border:3px solid var(--ink);border-radius:8px;padding:8px;background:#f7faff}
+textarea{min-height:70px;resize:vertical}
+#drawer{position:fixed;right:12px;bottom:12px;z-index:30;width:min(380px,calc(100vw - 24px))}
+#drawer .body{display:none;background:#fff;border:4px solid var(--ink);border-radius:14px;max-height:60vh;overflow:auto;padding:10px 12px;margin-bottom:8px;font-size:14px;box-shadow:0 4px 0 var(--ink)}
+#drawer.open .body{display:block}
+#drawer h3{font-family:"Luckiest Guy",Impact,sans-serif;font-weight:400;font-size:18px;margin:8px 0 2px}
+#drawer div.l{margin:2px 0}#drawer .m{opacity:.7}
+.row{background:#fff;border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:8px 12px;margin:8px 0;max-width:1100px}
+.row .t{font-size:17px}.row .t b{font-family:"Luckiest Guy",Impact,sans-serif;font-weight:400;color:var(--blue);font-size:22px;margin-right:6px}
+.row .m{font-size:13px;opacity:.75;margin:2px 0 6px}
+.row .opts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.row input[type=text]{flex:1;min-width:180px;padding:5px 8px;font-size:14px}
+.row .opts button.sel{background:var(--green);color:#fff}
+.ch{font-family:"Luckiest Guy",Impact,sans-serif;font-weight:400;font-size:22px;margin:20px 0 4px}
+.note{font-size:17px;max-width:1000px;line-height:1.35}
+</style></head><body>
+<header>
+ <div class="top"><h1>UI picks</h1><span id="saved" class="busy">Loading...</span>
+ <span style="font-size:14px">Click an option, then "Pick this one". One pick per question. Your picks save by themselves.</span></div>
+ <nav id="nav"></nav>
+</header>
+<main id="main"></main>
+<div id="drawer"><div class="body" id="sumBody"></div><button id="sumBtn">My picks (0)</button></div>
+<script>
+var CHECKLIST = __CHECKLIST__;
+var TABS = [
+ {id:'b6',name:'NEW: Mix backgrounds',src:'boards/board-6-mix-background.html'},
+ {id:'b1',name:'1 Background',src:'boards/board-1-menu-background.html'},
+ {id:'b2',name:'2 Close button',src:'boards/board-2-close-button.html'},
+ {id:'b3',name:'3 Cube spin',src:'boards/board-3-cube-spin.html'},
+ {id:'b4',name:'4 Menu open/close',src:'boards/board-4-menu-motion.html'},
+ {id:'b5',name:'5 Pattern style',src:'boards/pattern-style-pick.html'},
+ {id:'cl',name:'6 Small details'}
+];
+var S = {picks:{}, comments:{}, check:{}, dir:null, overall:''};
+var db=null, ref=null, ready=false, timer=null, savedTxt='';
+var $=function(i){return document.getElementById(i)};
+function setSaved(k,t){var e=$('saved');e.className=k;e.textContent=t}
+function now(){return new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+function summaryText(){
+ var L=[];
+ TABS.forEach(function(t){ if(t.id==='cl')return;
+  var items=Object.keys(S.picks).filter(function(q){return S.picks[q].board===t.id});
+  if(items.length||S.comments[t.id]||(t.id==='b5'&&S.dir)){L.push('== '+t.name);
+   items.sort().forEach(function(q){var p=S.picks[q];L.push(p.title+': '+(p.opt==='none'?'NONE OF THESE':p.opt+' '+p.label))});
+   if(t.id==='b5'&&S.dir)L.push('Direction: '+S.dir.label);
+   if(S.comments[t.id])L.push('Comment: '+S.comments[t.id]);}});
+ var cl=Object.keys(S.check).filter(function(n){return S.check[n].choice||S.check[n].comment});
+ if(cl.length||S.comments.cl){L.push('== 6 Small details');
+  cl.sort(function(a,b){return a-b}).forEach(function(n){var c=S.check[n];var it=CHECKLIST.items.filter(function(x){return x.n==n})[0];
+   L.push(n+'. '+(it?it.what:'')+': '+(c.choice||'-')+(c.comment?' ('+c.comment+')':''))});
+  if(S.comments.cl)L.push('Comment: '+S.comments.cl);}
+ if(S.overall)L.push('== Overall comment',S.overall);
+ return L.join('\n');
+}
+function renderSummary(){
+ var n=Object.keys(S.picks).length+Object.keys(S.check).filter(function(k){return S.check[k].choice}).length;
+ $('sumBtn').textContent='My picks ('+n+')';
+ var h='';
+ TABS.forEach(function(t){ var lines=[];
+  if(t.id!=='cl'){Object.keys(S.picks).sort().forEach(function(q){var p=S.picks[q];if(p.board===t.id)lines.push([p.title,p.opt==='none'?'None of these':p.opt+' - '+p.label])});
+   if(t.id==='b5'&&S.dir)lines.push(['Direction',S.dir.label]);}
+  else Object.keys(S.check).sort(function(a,b){return a-b}).forEach(function(k){var c=S.check[k];if(c.choice){var it=CHECKLIST.items.filter(function(x){return x.n==k})[0];lines.push([k+'. '+(it?it.what:''),c.choice])}});
+  if(lines.length){h+='<h3>'+esc(t.name)+'</h3>';lines.forEach(function(l){h+='<div class="l"><span class="m">'+esc(l[0])+':</span> '+esc(l[1])+'</div>'})}
+ });
+ $('sumBody').innerHTML=h||'<div class="m">Nothing picked yet.</div>';
+}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function changed(){ renderSummary(); if(!ready){setSaved('err','Not saved (storage not ready)');return}
+ setSaved('busy','Saving...'); clearTimeout(timer); timer=setTimeout(save,500);}
+function save(){
+ var doc={picks:S.picks,comments:S.comments,checklist:S.check,direction:S.dir,overall:S.overall,summary:summaryText(),updatedAt:new Date().toISOString()};
+ Promise.resolve(ref.set(doc)).then(function(){setSaved('ok','Saved at '+now())},function(e){setSaved('err','Not saved: '+(e&&e.message||e))});
+}
+var frames={};
+function post(id){var f=frames[id];if(f&&f.contentWindow)f.contentWindow.postMessage({src:'ui-parent',type:'state',picks:picksFor(id),dir:S.dir&&S.dir.v},'*')}
+function picksFor(id){var o={};Object.keys(S.picks).forEach(function(q){var p=S.picks[q];if(p.board===id)o[q]=p.opt});return o}
+window.addEventListener('message',function(e){var m=e.data;if(!m||m.src!=='ui-pick')return;
+ if(m.type==='height'){var f=frames[m.board];if(f)f.style.height=(m.h+10)+'px';}
+ else if(m.type==='ready'){post(m.board)}
+ else if(m.type==='pick'){S.picks[m.q]={board:m.board,title:m.title,opt:m.opt,label:m.label,at:new Date().toISOString()};changed()}
+ else if(m.type==='dir'){S.dir={v:m.v,label:m.label};changed()}
+});
+function commentBox(id,label){var d=document.createElement('div');d.className='cbox';
+ d.innerHTML='<label>'+label+'</label><textarea></textarea>';var ta=d.querySelector('textarea');ta.value=S.comments[id]||'';
+ ta.addEventListener('input',function(){S.comments[id]=ta.value;changed()});return d}
+function build(){
+ var nav=$('nav'),main=$('main');
+ TABS.forEach(function(t){
+  var b=document.createElement('button');b.textContent=t.name;b.id='nb-'+t.id;b.onclick=function(){show(t.id)};nav.appendChild(b);
+  var s=document.createElement('section');s.id='s-'+t.id;main.appendChild(s);
+ });
+ var ov=document.createElement('div');ov.className='cbox';ov.style.marginTop='30px';
+ ov.innerHTML='<label>Overall comment (anything about all the boards)</label><textarea id="ovt"></textarea>';main.appendChild(ov);
+ $('ovt').addEventListener('input',function(e){S.overall=e.target.value;changed()});
+ buildChecklist();
+}
+function show(id){
+ TABS.forEach(function(t){$('s-'+t.id).classList.toggle('show',t.id===id);$('nb-'+t.id).classList.toggle('on',t.id===id)});
+ var t=TABS.filter(function(x){return x.id===id})[0];var s=$('s-'+id);
+ if(t.src&&!frames[id]){var f=document.createElement('iframe');f.src=t.src;f.title=t.name;frames[id]=f;s.appendChild(f);s.appendChild(commentBox(id,'Anything to add or change? ('+t.name+')'));}
+ try{location.hash=id}catch(e){}
+}
+function buildChecklist(){
+ var s=$('s-cl');
+ s.innerHTML='<p class="note">54 small details. For each one say Keep as now, Change, or Show me options. Add a short comment if you like. Skip the ones you do not care about.</p>';
+ var last='';
+ CHECKLIST.items.forEach(function(it){
+  if(it.section!==last){last=it.section;var h=document.createElement('div');h.className='ch';h.textContent=it.section;s.appendChild(h)}
+  var r=document.createElement('div');r.className='row';
+  r.innerHTML='<div class="t"><b>'+it.n+'</b>'+esc(it.what)+'</div><div class="m">Now: '+esc(it.now)+' &nbsp;|&nbsp; Options: '+esc(it.opts)+'</div><div class="opts"></div>';
+  var o=r.querySelector('.opts');var btns=[];
+  ['Keep as now','Change','Show me options'].forEach(function(c){var b=document.createElement('button');b.textContent=c;
+   b.onclick=function(){var cur=S.check[it.n]||(S.check[it.n]={});cur.choice=(cur.choice===c?'':c);if(!cur.choice&&!cur.comment)delete S.check[it.n];paint();changed()};btns.push([c,b]);o.appendChild(b)});
+  var inp=document.createElement('input');inp.type='text';inp.placeholder='Short comment (optional)';o.appendChild(inp);
+  inp.addEventListener('input',function(){var cur=S.check[it.n]||(S.check[it.n]={});cur.comment=inp.value;if(!cur.choice&&!cur.comment)delete S.check[it.n];changed()});
+  function paint(){var cur=S.check[it.n]||{};btns.forEach(function(x){x[1].classList.toggle('sel',cur.choice===x[0])})}
+  r._paint=function(){paint();inp.value=(S.check[it.n]||{}).comment||''};
+  s.appendChild(r);
+ });
+ s.appendChild(commentBox('cl','Anything to add or change? (Small details)'));
+}
+function repaintAll(){
+ document.querySelectorAll('#s-cl .row').forEach(function(r){r._paint&&r._paint()});
+ document.querySelectorAll('#main .cbox textarea').forEach(function(){});
+ TABS.forEach(function(t){var s=$('s-'+t.id);var ta=s.querySelector('.cbox textarea');if(ta)ta.value=S.comments[t.id]||''});
+ $('ovt').value=S.overall||'';renderSummary();Object.keys(frames).forEach(post);
+}
+$('sumBtn').onclick=function(){$('drawer').classList.toggle('open')};
+build();renderSummary();
+var h=(location.hash||'').replace('#','');show(TABS.some(function(t){return t.id===h})?h:'b6');
+(async function(){
+ var t=setTimeout(function(){if(!ready)setSaved('err','Could not reach storage (10 s). Picks will not be saved.')},10000);
+ try{db=await claude.use('db')}catch(e){db=null}
+ if(!db){setSaved('err','Storage not available. Sign in to save.');return}
+ ref=db.doc('picks/state');
+ try{var snap=await ref.get();var d=snap&&(typeof snap.data==='function'?snap.data():snap);
+  if(snap&&snap.exists===false)d=null;
+  if(d&&d.picks!==undefined){S.picks=d.picks||{};S.comments=d.comments||{};S.check=d.checklist||{};S.dir=d.direction||null;S.overall=d.overall||''}
+  ready=true;clearTimeout(t);repaintAll();setSaved('ok','Loaded. Saved')}
+ catch(e){setSaved('err','Could not load: '+(e&&e.message||e))}
+})();
+</script></body></html>

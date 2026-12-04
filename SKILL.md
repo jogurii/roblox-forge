@@ -37,6 +37,10 @@ heard it and said yes. This covers sounds and music, UI look, models (creatures,
 layout, placement and composition.
 - **Show options, not a finished build:** 2-4 takes per sound on a listening page (`sfx-batch` writes one),
   lineup renders for models, a top-down sketch for a layout, mockups for UI. Record the pick and why.
+- **Every small detail, visual, mixable:** checklist of all small decisions, live option boards in the real
+  context at real speed, one question per layer with a live "your mix" row, never re-ask a pick, a Copy box
+  as save fallback: [references/option_boards_workflow.md](references/option_boards_workflow.md), kit in
+  `scripts/pick_page/`.
 - **No silent stand-ins:** a store asset, an old-project asset or a quick preset may be a placeholder only,
   named as one in the report and on a list to replace. Never reuse assets from an older version of the game
   (sounds, UI, props, map pieces) unless the owner picked them again.
@@ -97,7 +101,8 @@ Every rung produces options for the owner, not a final pick (see "The owner pick
 **Creatures, pets and mounts in the brick-built look** (chunky blocks, panel insets, studs, Neon accents) skip the
 ladder: design them as part lists and build them from Parts with `scripts/creatures/`
 ([references/brick_creatures.md](references/brick_creatures.md)). Smooth AI meshes read as vinyl toys, and
-voxelising them gives blobs.
+voxelising them gives blobs. Brick lettering for banners/stickers: `forge_cli.py brick-word "THROW!" out_dir --style chunky|stacked`.
+Uploads: images go up as type `Image` (the id is the real Image id); `--ids-file` records `name | image id | source`.
 
 ```powershell
 python <skill-dir>/scripts/forge_cli.py image-to-3d concept.png assets/rigs/ --name HeroBoss --quality hero --rig boss_titan
@@ -129,7 +134,17 @@ Follow `roblox-studio-workflow`'s verification ladder and report what ran and wh
 - **UI gate (pass/fail, required for any UI change):** `scripts/luau/ForgeLayoutCheck.luau` on every size of the
   device matrix, panels closed and each open (no overlap, nothing clipped incl. studs and shadows, nothing under
   Roblox UI, touch targets >= 44 px), plus `python <skill-dir>/scripts/ui_placeholder_lint.py <sources>`.
-  A good audit score alone has let overlaps through.
+  A good audit score alone has let overlaps through. It also fails `TOO_CLOSE` items (`minGap`, default 4 px):
+  mark each HUD button/chip with attribute `LayoutItem = true`; `topbarGuis` option checks the top-bar inset.
+- **Motion gate (anything that moves):** build motion on `scripts/luau/ForgeMotion.luau` (one shared ticker, one
+  tween owner per property, pause when hidden, reduced-effects provider; presets pop, squash, brickBuild, coinFly,
+  odometer, easedFlipbook, drift). Prove it with `ForgeMotionCheck.luau` (per-frame samples: max/median step,
+  hitches > 3x median, backwards, held frames: 0 hitches) and `ForgePerfCheck.luau` (dt avg/worst, ticker CPU ms,
+  ViewportFrame/instance counts, motion on vs reduced). Measure with Studio in FRONT and no other Roblox client
+  running (else ~15 fps). Visual claims need pixels: a flipbook "fps" number once passed while the image never
+  loaded; check `IsLoaded` + a zoomed frame. Proven in a real game (2026-12-04).
+- Evidence: `forge_cli.py evidence contact|side|grid|frames` makes labelled contact sheets of Studio videos and side-by-side
+  before/after images (see `references/cli_commands.md`).
 - `ForgeCompatAudit` (`compat-luau`): UI score across Phone, Tablet, Console and Desktop.
 - `ForgePlaytestBot` (`playtest-bot`): cycles every modal, drawer and menu, including gamepad focus.
 - Studio skills: `rbx-device-simulator-lua` (device screenshots), `rbx-unit-test`, `rbx-debug`,
@@ -156,4 +171,5 @@ Follow `roblox-studio-workflow`'s verification ladder and report what ran and wh
 | [vfx_auras_and_abilities.md](references/vfx_auras_and_abilities.md) | Auras, mutations, ability beats |
 | [tier2_local_ai_guide.md](references/tier2_local_ai_guide.md) | Installing and running the local AI models |
 | [audio_workflow.md](references/audio_workflow.md) | Building a matching sound set: sources, licences, takes, listening page |
+| [option_boards_workflow.md](references/option_boards_workflow.md) | Owner picks every small detail: checklist, live option boards, mixing, pick page + Copy fallback |
 | [styles/](references/styles/) | Per-project style profiles (e.g. `bright-simulator-hud.md`) |

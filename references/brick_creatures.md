@@ -26,6 +26,8 @@ Files are in `scripts/creatures/` of this skill.
    ```powershell
    <python with bpy> scripts/creatures/block_creature.py <spec.json> <out_dir>      # hero, front, back34, scale (next to a 5-stud player)
    <python with bpy> scripts/creatures/block_creature.py lineup <out.png> <spec1.json> <spec2.json> ...   # all at real size
+   <python with bpy> scripts/creatures/block_creature.py <icon_spec.json> <out_dir>   # spec "icon": true -> transparent icon.png
+   <python with bpy> scripts/creatures/turntable_flipbook.py <spec.json> <out_dir> [frames=12] [px=256]   # turning sprite sheet for UI chips
    ```
    Run as `python -c "import bpy, runpy, sys; sys.argv=['x', ...]; runpy.run_path(r'<script>', run_name='__main__')"`.
    The Tier 2 venv has `bpy`. Read the renders yourself before showing anyone: look for gaps (black slits under

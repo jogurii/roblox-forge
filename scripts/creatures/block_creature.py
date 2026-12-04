@@ -4,11 +4,20 @@ Single creature:  argv: <spec.json> <out_dir>
     renders hero.png, front.png, back34.png, scale.png (next to a 5-stud block player)
 Lineup:           argv: lineup <out.png> <spec1.json> <spec2.json> ...
     every creature at its real in-game size (height_studs), left to right, with a player for scale
+Camera (single creature, hero + icon shots; every option is optional, default = the old fixed camera). Flags go BEFORE the
+spec path, or use a top-level "camera" object in the spec with the same keys without "--cam-" (pitch, yaw, dist, target_z, res):
+    --cam-pitch DEG   camera height angle above horizontal (0 = level, 90 = straight down)
+    --cam-yaw DEG     0 = straight at the front (-y), + moves the camera toward -x (the creature's right side), - toward +x
+    --cam-dist N      distance in design units (default: fit from height / width)
+    --cam-target-z F  look-at height as a fraction of units_tall (icon default 0.42, hero 0.45)
+    --cam-res WxH     render size in pixels (default 900x900)
 
 Spec format (one JSON file per creature, see example_frog.json):
   units_tall / height_studs set the scale; tile = panel size in units.
   part: name, pos [x,y,z], size [x,y,z], color (key in colors or [r,g,b]),
         shape box|wedge|spike, rot [deg x,y,z], tiles (default true), studs, emit, mirror, group.
+  optional top-level "icon": true -> icon mode: no floor, transparent background, one icon.png (menu icons, turntables).
+  optional top-level "ground_color" [r,g,b]: floor colour in lineup mode (e.g. meadow grass for props).
   Axes: x = side, -y = front (face), z = up. mirror:true adds a copy at -x with rot y/z negated.
   wedge: right-triangle prism, full height at +y, slope down to -y.  spike: pyramid, apex at +z.
 """
@@ -17,11 +26,25 @@ import math
 import os
 import sys
 
+import bpy  # first: with the bpy wheel, bmesh only imports after bpy
 import bmesh
-import bpy
 import numpy as np
 from mathutils import Euler, Vector
 
+def _take_flags(argv):
+    """Pull --cam-* flags out of argv; return (remaining argv, dict)."""
+    rest, opts, i = [], {}, 0
+    while i < len(argv):
+        a = argv[i]
+        if a.startswith("--cam-") and i + 1 < len(argv):
+            opts[a[6:].replace("-", "_")] = argv[i + 1]
+            i += 2
+        else:
+            rest.append(a)
+            i += 1
+    return rest, opts
+
+sys.argv, CAM_FLAGS = _take_flags(sys.argv)
 LINEUP = sys.argv[-1] != "" and "lineup" in sys.argv
 if LINEUP:
     k = sys.argv.index("lineup")
@@ -210,9 +233,26 @@ cam = bpy.data.objects.new("Cam", cam_data)
 scene.collection.objects.link(cam)
 scene.camera = cam
 
-def ground(tile_world):
-    g = block("Ground", (0, 0, -0.5 * tile_world), (240, 240, 1), (0, 0, 0), material([0.74, 0.75, 0.77], True, 0), True, "box", 1, tile_world)
+def ground(tile_world, color=(0.74, 0.75, 0.77)):
+    g = block("Ground", (0, 0, -0.5 * tile_world), (240, 240, 1), (0, 0, 0), material(list(color), True, 0), True, "box", 1, tile_world)
     g.modifiers.clear()
+
+def cam_settings(spec, default_dir, default_dist, default_tz, default_res=(900, 900)):
+    """Resolve the optional camera (flags beat the spec's "camera" object beat the defaults)."""
+    c = dict(spec.get("camera", {}))
+    c.update({k: v for k, v in CAM_FLAGS.items()})
+    direction, dist, tz, res = default_dir, default_dist, default_tz, default_res
+    if "pitch" in c or "yaw" in c:
+        p, y = math.radians(float(c.get("pitch", 15))), math.radians(float(c.get("yaw", 0)))
+        direction = (-math.sin(y) * math.cos(p), -math.cos(y) * math.cos(p), math.sin(p))
+    if "dist" in c:
+        dist = float(c["dist"])
+    if "target_z" in c:
+        tz = float(c["target_z"])
+    if "res" in c:
+        w, h = str(c["res"]).lower().split("x")
+        res = (int(w), int(h))
+    return direction, dist, tz, res
 
 def shoot(path, target, direction, dist):
     t = Vector(target)
@@ -225,11 +265,21 @@ if not LINEUP:
     spec = specs[0]
     tu = spec.get("tile", 2.0)
     build(spec)
-    ground(tu * 4)
+    icon_mode = bool(spec.get("icon"))          # icons: no floor, transparent background, hero shot only
+    if icon_mode:
+        scene.render.film_transparent = True
+    else:
+        ground(tu * 4)
     H = spec["units_tall"]
     W = spec_bounds(spec)
-    scene.render.resolution_x = scene.render.resolution_y = 900
-    shoot(os.path.join(out_dir, "hero.png"), (0, 0, H * 0.45), (-0.8, -1.0, 0.65), max(H, W * 1.6) * 4.2)
+    if icon_mode:
+        d, dist, tz, res = cam_settings(spec, (-0.55, -1.0, 0.45), max(H, W * 1.6) * 3.4, 0.42)
+        scene.render.resolution_x, scene.render.resolution_y = res
+        shoot(os.path.join(out_dir, "icon.png"), (0, 0, H * tz), d, dist)
+        sys.exit(0)
+    d, dist, tz, res = cam_settings(spec, (-0.8, -1.0, 0.65), max(H, W * 1.6) * 4.2, 0.45)
+    scene.render.resolution_x, scene.render.resolution_y = res
+    shoot(os.path.join(out_dir, "hero.png"), (0, 0, H * tz), d, dist)
     shoot(os.path.join(out_dir, "front.png"), (0, 0, H * 0.48), (0, -1, 0.12), max(H, W * 1.6) * 4.0)
     shoot(os.path.join(out_dir, "back34.png"), (0, 0, H * 0.45), (0.9, 0.9, 0.6), max(H, W * 1.6) * 4.2)
     s = H / spec["height_studs"]
@@ -247,8 +297,9 @@ else:
         x += half + 1.2
     player(x + 1.0, 1.0)
     total = x + 2.5
-    ground(2.0)
+    ground(2.0, next((sp["ground_color"] for sp in specs if sp.get("ground_color")), (0.74, 0.75, 0.77)))
     scene.render.resolution_x, scene.render.resolution_y = 1800, 760
     cam_data.lens = 85
-    shoot(out_png, (total / 2, 0, 2.4), (-0.1, -1.0, 0.22), total * 2.75)
+    tallest = max([5.0] + [sp["height_studs"] for sp in specs])   # keep tall props (trees) in frame
+    shoot(out_png, (total / 2, 0, max(2.4, tallest * 0.45)), (-0.1, -1.0, 0.22), max(total * 2.75, tallest * 7.5))
 print("BLOCK_DONE", out_dir)

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Board 6 - mix the menu backgrounds</title>
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Fredoka:wght@600&display=swap" rel="stylesheet">
+<style>
+:root { --ink:#1f1d47; --band:#2f7cf6; --red:#ef4444; }
+* { box-sizing: border-box; }
+body { margin:0; padding:24px 28px 60px; background:#b9d7ef; font-family:"Fredoka","Trebuchet MS",sans-serif; font-weight:600; color:var(--ink); }
+h1 { font-family:"Luckiest Guy","Impact",sans-serif; font-weight:400; font-size:40px; margin:0 0 6px; letter-spacing:.5px; }
+h2 { font-family:"Luckiest Guy","Impact",sans-serif; font-weight:400; font-size:28px; margin:34px 0 4px; }
+p.note { margin:0 0 10px; font-size:17px; max-width:1100px; line-height:1.35; }
+.bar { margin:8px 0 14px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:16px; }
+button { font-family:inherit; font-weight:600; font-size:15px; padding:6px 14px; border-radius:10px; border:3px solid var(--ink); background:#fff; color:var(--ink); cursor:pointer; box-shadow:0 3px 0 var(--ink); }
+button:active { transform:translateY(3px); box-shadow:0 0 0 var(--ink); }
+button.on { background:var(--band); color:#fff; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:18px; }
+.grid.wide { grid-template-columns:repeat(auto-fill,minmax(530px,1fr)); }
+.card { background:#fff; border-radius:14px; padding:10px 10px 12px; box-shadow:0 4px 0 var(--ink); display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
+.head { display:flex; align-items:baseline; gap:8px; }
+.num { font-family:"Luckiest Guy","Impact",sans-serif; font-weight:400; font-size:30px; line-height:1; color:#2f7cf6; }
+.lbl { font-size:16px; line-height:1.15; }
+.sub { font-size:13px; opacity:.75; margin:-2px 0 2px; }
+.pair { display:flex; gap:10px; }
+.pvrow { display:flex; gap:14px; flex-wrap:wrap; background:#fff; border-radius:14px; padding:12px; box-shadow:0 4px 0 var(--ink); }
+.pv { display:flex; flex-direction:column; gap:4px; font-size:13px; }
+.pv .k { font-size:12px; opacity:.75; max-width:240px; line-height:1.2; }
+.pv .k b { opacity:1; }
+.pv .k .def { color:#9a5b00; }
+.copybox { position:sticky; top:0; z-index:5; display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:#fff; border:3px solid var(--ink); border-radius:12px; padding:8px 10px; margin:8px 0 6px; box-shadow:0 4px 0 var(--ink); }
+.copybox textarea { flex:1 1 380px; height:44px; font:600 14px Fredoka,sans-serif; border:2px solid #c9d0e6; border-radius:8px; padding:4px 8px; resize:none; color:var(--ink); }
+.copybox .msg { font-size:14px; min-width:120px; }
+/* mini menu */
+.mini { position:relative; width:240px; height:258px; border:4px solid var(--ink); border-radius:14px; background:rgb(236,232,255); overflow:hidden; flex:none; }
+.mini canvas.bg { position:absolute; inset:0; width:100%; height:100%; z-index:0; }
+.mini .band { position:absolute; left:0; right:0; top:0; height:34px; background:var(--band); z-index:2; box-shadow:inset 0 7px 0 rgba(255,255,255,.18), 0 3px 0 rgba(31,29,71,.35);
+  font-family:"Luckiest Guy","Impact",sans-serif; font-weight:400; color:#fff; font-size:20px; line-height:40px; padding-left:12px; letter-spacing:.5px; }
+.mini .tabs { position:absolute; left:8px; top:40px; right:8px; display:flex; gap:5px; z-index:2; }
+.mini .tab { flex:1; height:22px; border-radius:7px; background:#c9d0e6; border:2px solid var(--ink); font-size:11px; line-height:18px; text-align:center; color:#6b6f92; }
+.mini .tab.sel { background:linear-gradient(#6fb0ff,#3b86f0); color:#fff; }
+.mini .mrow { position:absolute; left:8px; right:8px; height:34px; border-radius:8px; background:rgba(220,232,255,.95); z-index:2; font-size:13px; display:flex; align-items:center; gap:7px; padding:0 6px; }
+.mini .mrow.y { background:rgba(255,243,208,.95); }
+.mini .mrow img { width:26px; height:26px; object-fit:contain; }
+.mini .mrow .t { flex:1; line-height:1; } .mini .mrow .t small { display:block; font-size:11px; opacity:.7; margin-top:2px; }
+</style></head><body>
+
+<h1>Board 6: mix the menu backgrounds</h1>
+<p class="note">You picked idea 11 (a different scene per menu, Index = creatures bob along the bottom) and liked idea 3 (a creature peeks up now and then). Here you pick each part on its own, and the row at the top mixes all your picks together, live.</p>
+<p class="note">Every menu also has your square-stud pattern behind it, moving diagonally at 30 px/s (both your picks). Everything stays faint so the rows are easy to read. The rows are only samples. The close button and other small details are not part of this board.</p>
+<div class="bar"><button id="pause">Pause all</button></div>
+<div class="copybox"><b>My mix:</b><textarea id="mixtxt" readonly></textarea><button id="copy">Copy</button><span class="msg" id="copymsg">Pick below, then Copy and paste it in the chat.</span></div>
+
+<h2>Your mix so far</h2>
+<p class="note" style="font-size:15px">Updates when you pick below. Brown text = not picked yet, showing option 1.</p>
+<div class="pvrow" id="preview"></div>
+
+<h2>A. How does the peeking creature (idea 3) mix in?</h2>
+<p class="note" style="font-size:15px">Each box shows the Index and the Shop menu side by side.</p>
+<div class="grid wide" id="gA"></div>
+
+<h2>B. Shop scene</h2>
+<div class="grid" id="gB"></div>
+
+<h2>C. Yard scene</h2>
+<div class="grid" id="gC"></div>
+
+<h2>D. Bag scene</h2>
+<div class="grid" id="gD"></div>
+
+<h2>E. Team scene</h2>
+<div class="grid" id="gE"></div>
+
+<h2>G. How often a creature peeks</h2>
+<p class="note" style="font-size:15px">Only matters if you pick A1, A2 or A3. Slow ones: wait for it.</p>
+<div class="grid" id="gG"></div>
+<div class="pickme"></div>
+
+<script>
+const IMG = "../../../cubes/renders/flip36/";
+const CRE = "creatures/";
+const BG = "rgb(236,232,255)", INK = "rgb(246,245,255)", PALE = "rgb(202,196,240)", PALE2 = "rgb(226,221,250)";
+const NAMES = ["mossbit", "glimscarab", "pinchdune", "rumbletusk"];
+const ease = { inOut: t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2,
+  back: t => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); } };
+function disc(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); c.arc(x, y, Math.max(r, 0), 0, 7); c.fill(); }
+function rr(c, x, y, w, h, r, col) { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); }
+function sparkle(c, x, y, r, a) { c.fillStyle = "rgba(255,255,255," + a + ")"; c.beginPath(); c.moveTo(x, y - r); c.quadraticCurveTo(x, y, x + r, y); c.quadraticCurveTo(x, y, x, y + r); c.quadraticCurveTo(x, y, x - r, y); c.quadraticCurveTo(x, y, x, y - r); c.fill(); }
+function grass(c, w, h, t, col, hgt) { c.fillStyle = col; for (let x = -4; x < w + 8; x += 9) { const sw = Math.sin(t * 1.6 + x * .35) * 4, hh = hgt * (.75 + .25 * Math.sin(x * 1.7)); c.beginPath(); c.moveTo(x, h); c.quadraticCurveTo(x + 1 + sw * .4, h - hh * .6, x + 3 + sw, h - hh); c.lineTo(x + 6, h); c.fill(); } }
+const imgs = {}; NAMES.forEach(n => { const i = new Image(); i.src = CRE + n + ".png"; i.onload = () => { const o = document.createElement("canvas"); o.width = i.width; o.height = i.height; const x = o.getContext("2d"); x.drawImage(i, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = PALE; x.fillRect(0, 0, o.width, o.height); imgs[n] = o; }; });
+function silh(c, n, cx, base, hgt, rot) { const o = imgs[n]; if (!o) return; const k = hgt / o.height; c.save(); c.translate(cx, base); if (rot) c.rotate(rot); c.drawImage(o, -o.width*k/2, -hgt, o.width*k, hgt); c.restore(); }
+function cubeShape(c, x, y, s, col, top) { rr(c, x - s/2, y - s/2, s, s, s*.2, col); rr(c, x - s/2, y - s/2, s, s*.27, s*.15, top); disc(c, x - s*.2, y - s/2 - 1, s*.1, top); disc(c, x + s*.2, y - s/2 - 1, s*.1, top); }
+// square-stud pattern tile (your pick: style 2, tile 28)
+const TILE = document.createElement("canvas"); TILE.width = TILE.height = 28; { const c = TILE.getContext("2d"); c.fillStyle = BG; c.fillRect(0, 0, 28, 28); rr(c, 28*.22, 28*.22, 28*.56, 28*.56, 3, INK); }
+
+/* ---------- options ---------- */
+const OPT = {
+ A: [["A1", "Peeks in every menu, the same way", "Rises from the bottom, looks, sinks back", "plain"],
+     ["A2", "Peeks only in the Index", "Other menus keep only their own scene", "index"],
+     ["A3", "Peeks in every menu, fitted to the menu", "Index: one of the row hops up high. Shop: holds a coin. Yard: pops out of the grass. Bag: climbs out of a cube. Team: waves", "fit"],
+     ["A4", "No peeking", "Only the scene of each menu", "none"]],
+ B: [["B1", "Coins and studs spinning down", "Idea 11B from board 1"],
+     ["B2", "Market awning stripes sway along the bottom", "Like the Shop icon (red and white stall)"],
+     ["B3", "Price tags swing on strings", "Slow pendulum swing"]],
+ C: [["C1", "Grass, a little house, petals", "Idea 11C from board 1"],
+     ["C2", "Fence, the sun rises and sets behind it", "One day takes 16 seconds here"],
+     ["C3", "Grass, coins pop up now and then", "The Yard earns cash"],
+     ["C4", "Your mix: fence at the back, then coins, then the creature, grass in front", "C3 + a fence (your idea). Back to front: fence, coins, creature, grass"]],
+ D: [["D1", "Cubes floating up and down", "Idea 11D from board 1"],
+     ["D2", "Cube shapes slowly turning", "Like idea 2 from board 1"],
+     ["D3", "A pile of cubes, the top one hops", "Every 3 seconds"]],
+ E: [["E1", "Three team creatures, they hop in turn", "Like your team of 3"],
+     ["E2", "Party flags wave along a string", "Bunting, soft colours"],
+     ["E3", "Stars twinkle", "Team power"]],
+ F: [["F1", "Diagonal (up and left)", "In the game now"], ["F2", "Sideways (to the left)", ""], ["F3", "Up", ""], ["F4", "Down", ""], ["F5", "Still (no movement)", ""]],
+ G: [["G1", "Every 5 seconds", ""], ["G2", "Every 10 seconds", ""], ["G3", "Every 20 seconds", ""]],
+};
+const MIX = { A: "A1", B: "B1", C: "C1", D: "D1", E: "E1", F: "F1", G: "G1" };
+const PICKED = {};
+const MENUS = {
+ index: { title: "INDEX", tabs: ["All", "Meadow", "Rare"], rows: [[CRE + "mossbit.png", "Mossbit", "Common"], [CRE + "glimscarab.png", "Glimscarab", "Uncommon"]] },
+ shop:  { title: "SHOP", tabs: ["Cubes", "Food", "Boosts"], rows: [[IMG + "snap/f00.png", "Snap Cube", "50 coins"], [IMG + "glow/f00.png", "Glow Cube", "200 coins"]] },
+ yard:  { title: "YARD", tabs: ["Plots", "Upgrades"], rows: [[CRE + "pinchdune.png", "Plot 1", "Pinchdune"], [CRE + "rumbletusk.png", "Plot 2", "Rumbletusk"]] },
+ bag:   { title: "BAG", tabs: ["Cubes", "Food", "Potions"], rows: [[IMG + "snap/f00.png", "Snap Cube", "x8"], [IMG + "glow/f00.png", "Glow Cube", "x3"]] },
+ team:  { title: "TEAM", tabs: ["Team", "Skills"], rows: [[CRE + "mossbit.png", "Mossbit", "Lv 3"], [CRE + "glimscarab.png", "Glimscarab", "Lv 2"]] },
+};
+const MENU_Q = { shop: "B", yard: "C", bag: "D", team: "E" };
+
+/* peek state: which creature, how far up (0..1), x */
+function peekState(t, period) { const k = Math.floor(t / period), u = t % period;
+  const up = u < .7 ? ease.back(u / .7) : u < 2.6 ? 1 : u < 3.3 ? 1 - ease.inOut((u - 2.6) / .7) : 0;
+  return { k, up, x: [60, 170, 110, 185][k % 4], n: NAMES[k % 4], u }; }
+
+/* scenes: (c, t, w, h, pk) where pk = fitted peek state or null */
+const SCENE = {
+ index(c, t, w, h, pk) { NAMES.forEach((n, i) => { let lift = Math.abs(Math.sin(t * 2 + i * 1.3)) * 7; if (pk && pk.k % 4 === i) lift += pk.up * 34; silh(c, n, 28 + i * 58, h + 4 - lift, 42); }); },
+ B1(c, t, w, h) { for (let i = 0; i < 9; i++) { const x = (i * 29 + 14) % w, y = ((i * 37 + t * 14) % (h + 20)) - 10, sx = Math.abs(Math.cos(t * 2.4 + i)); c.fillStyle = "rgb(255,232,160)"; c.beginPath(); c.ellipse(x, y, 7 * sx + .8, 7, 0, 0, 7); c.fill(); c.fillStyle = "rgb(255,246,214)"; c.beginPath(); c.ellipse(x, y, 4 * sx + .5, 4, 0, 0, 7); c.fill(); } },
+ B2(c, t, w, h) { const top = h - 30, sw = Math.sin(t * 1.3) * 3; for (let i = 0; i < 12; i++) { const x = i * 22 - 6, col = i % 2 ? "rgb(250,250,255)" : "rgb(250,214,222)"; c.fillStyle = col; c.beginPath(); c.moveTo(x, h); c.lineTo(x, top); c.lineTo(x + 22, top); c.lineTo(x + 22, h); c.fill(); c.beginPath(); c.arc(x + 11, top + sw * Math.sin(i + t), 11, Math.PI, 0); c.fill(); } },
+ B3(c, t, w, h) { [[40, 70, 0], [100, 92, 1.3], [160, 76, 2.4], [212, 98, 3.6]].forEach(q => { const a = Math.sin(t * 1.6 + q[2]) * .3; c.save(); c.translate(q[0], 52); c.rotate(a); c.strokeStyle = PALE2; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, q[1] - 52); c.stroke(); c.translate(0, q[1] - 52); rr(c, -13, 0, 26, 17, 4, "rgb(255,238,190)"); disc(c, 0, 4, 2.2, BG); c.restore(); }); },
+ C1(c, t, w, h) { c.fillStyle = "rgb(226,222,248)"; c.fillRect(160, h - 52, 44, 36); c.fillStyle = "rgb(236,196,200)"; c.beginPath(); c.moveTo(154, h - 52); c.lineTo(182, h - 76); c.lineTo(210, h - 52); c.fill(); grass(c, w, h, t, "rgb(200,230,204)", 34); for (let i = 0; i < 5; i++) { const x = ((i * 61 + t * 8) % (w + 20)) - 10, y = ((i * 41 + t * 11) % (h + 20)) - 10; c.fillStyle = "rgba(255,186,208,.85)"; c.beginPath(); c.ellipse(x, y, 4, 2.2, t + i, 0, 7); c.fill(); } },
+ C2(c, t, w, h) { const a = (t % 16) / 16 * Math.PI, sx = 20 + (t % 16) / 16 * (w - 40), sy = h - 20 - Math.sin(a) * 90; disc(c, sx, sy, 16, "rgba(255,226,150,.8)"); disc(c, sx, sy, 11, "rgba(255,240,196,.9)"); for (let x = 4; x < w; x += 20) { rr(c, x, h - 40, 10, 40, 3, "rgb(226,220,248)"); c.fillStyle = "rgb(226,220,248)"; c.beginPath(); c.moveTo(x, h - 40); c.lineTo(x + 5, h - 47); c.lineTo(x + 10, h - 40); c.fill(); } rr(c, 0, h - 32, w, 6, 2, "rgb(218,212,244)"); rr(c, 0, h - 16, w, 6, 2, "rgb(218,212,244)"); },
+ C3(c, t, w, h) { grass(c, w, h, t, "rgb(200,230,204)", 30); for (let i = 0; i < 3; i++) { const P = 2.6, tt = t + i * P / 3, k = Math.floor(tt / P), u = (tt % P) / 1.4; if (u > 1) continue; const x = 30 + ((k * 73 + i * 50) % (w - 60)), y = h - 18 - Math.sin(u * Math.PI) * 50, sx = Math.abs(Math.cos(tt * 6)); c.globalAlpha = u < .8 ? 1 : (1 - u) * 5; c.fillStyle = "rgb(255,226,140)"; c.beginPath(); c.ellipse(x, y, 7 * sx + .8, 7, 0, 0, 7); c.fill(); c.globalAlpha = 1; } grass(c, w, h, t + 1, "rgb(190,224,196)", 16); },
+ C4back(c, t, w, h) { for (let x = 4; x < w; x += 20) { rr(c, x, h - 58, 10, 58, 3, "rgb(226,220,248)"); c.fillStyle = "rgb(226,220,248)"; c.beginPath(); c.moveTo(x, h - 58); c.lineTo(x + 5, h - 65); c.lineTo(x + 10, h - 58); c.fill(); } rr(c, 0, h - 50, w, 6, 2, "rgb(218,212,244)"); rr(c, 0, h - 32, w, 6, 2, "rgb(218,212,244)");
+   for (let i = 0; i < 3; i++) { const P = 2.6, tt = t + i * P / 3, k = Math.floor(tt / P), u = (tt % P) / 1.4; if (u > 1) continue; const x = 30 + ((k * 73 + i * 50) % (w - 60)), y = h - 18 - Math.sin(u * Math.PI) * 50, sx = Math.abs(Math.cos(tt * 6)); c.globalAlpha = u < .8 ? 1 : (1 - u) * 5; c.fillStyle = "rgb(255,226,140)"; c.beginPath(); c.ellipse(x, y, 7 * sx + .8, 7, 0, 0, 7); c.fill(); c.globalAlpha = 1; } },
+ C4(c, t, w, h) { grass(c, w, h, t, "rgb(200,230,204)", 30); grass(c, w, h, t + 1, "rgb(190,224,196)", 16); },
+ D1(c, t, w, h) { [[34, 140, 0], [88, 150, 1.6], [150, 138, 3], [204, 148, 4.4]].forEach(q => cubeShape(c, q[0], q[1] + Math.sin(t * 1.4 + q[2]) * 6, 26, PALE, PALE2)); },
+ D2(c, t, w, h) { [[45, 120, 34, 0], [125, 140, 40, 2], [200, 115, 28, 4]].forEach(q => { const a = t * .7 + q[3], f = Math.abs(Math.cos(a)), sd = Math.sin(a), s = q[2], fw = s * (.55 + .45 * f); c.save(); c.translate(q[0], q[1]); rr(c, -fw/2 - s*.2*sd, -s/2, fw, s, s*.14, PALE); rr(c, -fw/2 - s*.2*sd + fw - s*.14, -s/2, s*.14 + s*.3*Math.abs(sd), s, s*.14, PALE2); c.restore(); }); },
+ D3(c, t, w, h) { const s = 26, bx = 150, by = h - s/2 - 2; [[-1.5, 0], [-.5, 0], [.5, 0], [1.5, 0], [-1, 1], [0, 1], [1, 1], [-.5, 2], [.5, 2]].forEach(p => cubeShape(c, bx + p[0] * (s + 2), by - p[1] * (s + 1), s, PALE, PALE2)); const u = (t % 3) / .8; let y = by - 3 * (s + 1), sq = 1; if (u < 1) { y -= Math.sin(u * Math.PI) * 28; sq = 1 + Math.sin(u * Math.PI) * .08; } else if (u < 1.25) sq = 1 - Math.sin((u - 1) * 4 * Math.PI) * .1; c.save(); c.translate(bx, y + s/2); c.scale(1 / sq, sq); cubeShape(c, 0, -s/2, s, PALE, PALE2); c.restore(); },
+ E1(c, t, w, h) { NAMES.slice(0, 3).forEach((n, i) => { const u = ((t - i * .5) % 3 + 3) % 3, hop = u < .5 ? Math.sin(u / .5 * Math.PI) * 18 : 0; silh(c, n, 60 + i * 60, h + 2 - hop, 50); }); },
+ E2(c, t, w, h) { const cols = ["rgb(255,214,214)", "rgb(214,230,255)", "rgb(255,240,196)", "rgb(212,240,222)"]; for (let r = 0; r < 2; r++) { const y0 = 72 + r * 56, sag = 16 + Math.sin(t * 1.2 + r) * 4; c.strokeStyle = PALE2; c.lineWidth = 2; c.beginPath(); for (let x = 0; x <= w; x += 8) { const y = y0 + Math.sin(x / w * Math.PI) * sag; x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); for (let i = 0; i < 9; i++) { const x = 8 + i * 27 + r * 13, y = y0 + Math.sin(x / w * Math.PI) * sag, a = Math.sin(t * 2.2 + i + r) * .18; c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = cols[(i + r) % 4]; c.beginPath(); c.moveTo(-8, 0); c.lineTo(8, 0); c.lineTo(0, 16); c.fill(); c.restore(); } } },
+ E3: null,
+};
+SCENE.E3 = (c, t, w, h) => { for (let i = 0; i < 16; i++) { const x = (i * 67 + 13) % w, y = 60 + (i * 41) % (h - 64), a = Math.max(0, Math.sin(t * 1.8 + i * 2.1)); c.save(); c.translate(x, y); c.fillStyle = "rgba(202,196,240," + (.35 + .5 * a) + ")"; c.beginPath(); const R = 5 + (i % 3) * 1.8 + a * 1.5, r = R * .45; for (let j = 0; j < 10; j++) { const an = -Math.PI/2 + j * Math.PI/5, rad = j % 2 ? r : R; c.lineTo(Math.cos(an) * rad, Math.sin(an) * rad); } c.fill(); c.restore(); } };
+
+function sceneFor(menu, cfg) { return menu === "index" ? "index" : cfg[MENU_Q[menu]]; }
+function draw(c, t, menu, cfg) {
+  const W = 232, H = 250;
+  c.fillStyle = BG; c.fillRect(0, 0, W, H);
+  // square-stud drift, frame-locked 1 px every 2 frames (30 px/s)
+  const px = Math.floor(t * 30), dir = cfg.F;
+  const ox = (dir === "F1" || dir === "F2") ? px % 28 : 0, oy = (dir === "F1" || dir === "F3") ? px % 28 : dir === "F4" ? -(px % 28) : 0;
+  c.save(); c.translate(-ox, -oy); c.fillStyle = c._pat || (c._pat = c.createPattern(TILE, "repeat")); c.fillRect(ox - 28, oy - 28, W + 56, H + 56); c.restore();
+  c.save(); c.translate(0, 82); const w = W, h = 168;
+  const mode = OPT.A.find(o => o[0] === cfg.A)[3], period = { G1: 5, G2: 10, G3: 20 }[cfg.G];
+  const pk = peekState(t, period);
+  const on = mode === "plain" || mode === "fit" || (mode === "index" && menu === "index");
+  const fit = mode === "fit";
+  const sc = sceneFor(menu, cfg);
+  if (sc === "C4") SCENE.C4back(c, t, w, h); // fence + coins behind the creature
+  // peek behind scene for plain mode, fitted variants handled per menu
+  if (on && !(fit && menu === "index")) {
+    const base = h + 74 - pk.up * 74;
+    if (fit && menu === "bag") { // climbs out of a cube box
+      silh(c, pk.n, pk.x, h - 30 + 50 - pk.up * 50, 50);
+    } else if (fit && menu === "team") {
+      silh(c, pk.n, pk.x, base, 62, Math.sin(t * 7) * .18 * pk.up);
+    } else silh(c, pk.n, pk.x, base, 62);
+    if (fit && menu === "shop" && pk.up > .05) { const y = base - 62 - 12, sx = Math.abs(Math.cos(t * 4)); c.fillStyle = "rgb(255,226,140)"; c.beginPath(); c.ellipse(pk.x, y, 8 * sx + .8, 8, 0, 0, 7); c.fill(); }
+  }
+  SCENE[sc](c, t, w, h, fit && menu === "index" && on ? pk : null);
+  if (on && fit && menu === "yard") grass(c, w, h, t + 2, "rgb(190,224,196)", 22);
+  if (on && fit && menu === "bag") cubeShape(c, pk.x, h - 15, 30, "rgb(214,208,246)", PALE2);
+  c.restore();
+}
+
+const minis = [];
+function mini(menu, override) {
+  const M = MENUS[menu], el = document.createElement("div"); el.className = "mini";
+  el.innerHTML = '<canvas class="bg"></canvas><div class="band">' + M.title + '</div><div class="tabs">' + M.tabs.map((x, i) => '<div class="tab' + (i ? '' : ' sel') + '">' + x + '</div>').join('') + '</div>' +
+    M.rows.map((r, i) => '<div class="mrow' + (i ? ' y' : '') + '" style="top:' + (68 + i * 38) + 'px"><img src="' + r[0] + '"><div class="t">' + r[1] + '<small>' + r[2] + '</small></div></div>').join('');
+  const cv = el.querySelector("canvas"), d = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = 232 * d; cv.height = 250 * d; const c = cv.getContext("2d"); c.scale(d, d);
+  el._draw = t => { const cfg = Object.assign({}, MIX, override || {}); if (cfg.forcePeek && cfg.A === "A4") cfg.A = "A1"; draw(c, t, menu, cfg); };
+  minis.push(el); return el;
+}
+function card(num, label, sub) { const d = document.createElement("div"); d.className = "card"; d.innerHTML = '<div class="head"><span class="num">' + num + '</span><span class="lbl">' + label + '</span></div>' + (sub ? '<div class="sub">' + sub + '</div>' : ''); return d; }
+
+// preview row
+const PV = ["index", "shop", "yard", "bag", "team"], pvKeys = {};
+PV.forEach(m => { const d = document.createElement("div"); d.className = "pv"; d.appendChild(mini(m)); const k = document.createElement("div"); k.className = "k"; d.appendChild(k); pvKeys[m] = k; document.getElementById("preview").appendChild(d); });
+function label(q) { const o = OPT[q].find(x => x[0] === MIX[q]); return (PICKED[q] ? '<b>' : '<span class="def">') + o[0] + ' ' + o[1] + (PICKED[q] ? '</b>' : ' (not picked)</span>'); }
+function mixText() { const L = ["A", "B", "C", "D", "E", "G"].map(q => { const o = OPT[q].find(x => x[0] === MIX[q]); return PICKED[q] ? o[0] + " " + o[1] : q + " not picked"; }); return "Mix board picks: " + L.join("; ") + "; studs diagonal; Index 11A"; }
+function paintKeys() { const ta = document.getElementById("mixtxt"); if (ta) ta.value = mixText(); try { const o = {}; Object.keys(PICKED).forEach(q => { if (PICKED[q]) o[q] = MIX[q]; }); localStorage.setItem("pcMix", JSON.stringify(o)); } catch (e) {} PV.forEach(m => { const parts = [m === "index" ? '<b>11A creatures bob (your pick)</b>' : label(MENU_Q[m]), label("A"), "<b>Studs move diagonally (your pick)</b>"]; pvKeys[m].innerHTML = parts.join('<br>'); }); }
+
+// option grids
+OPT.A.forEach(o => { const cd = card(o[0], o[1], o[2]), p = document.createElement("div"); p.className = "pair"; p.appendChild(mini("index", { A: o[0] })); p.appendChild(mini("shop", { A: o[0] })); cd.appendChild(p); document.getElementById("gA").appendChild(cd); });
+["B", "C", "D", "E"].forEach(q => { const menu = Object.keys(MENU_Q).find(m => MENU_Q[m] === q); OPT[q].forEach(o => { const cd = card(o[0], o[1], o[2]); cd.appendChild(mini(menu, { [q]: o[0] })); document.getElementById("g" + q).appendChild(cd); }); });
+OPT.G.forEach(o => { const cd = card(o[0], o[1], o[2]); cd.appendChild(mini("index", { G: o[0], forcePeek: true })); document.getElementById("gG").appendChild(cd); });
+
+// picks -> mix (works with the pick-page bridge: clicks, and saved state from the parent)
+function setPick(q, opt) { if (!OPT[q]) return; if (opt && opt !== "none") { MIX[q] = opt; PICKED[q] = true; } else { MIX[q] = OPT[q][0][0]; PICKED[q] = false; } paintKeys(); }
+document.addEventListener("click", e => {
+  const card = e.target.closest(".card"); if (card && card._pk && (e.target.closest(".pk-btn") || e.target.closest(".head"))) setPick(card._pk.opt[0], card._pk.opt);
+  const none = e.target.closest(".pk-none"); if (none && e.target.tagName === "BUTTON") setPick(none.getAttribute("data-q").split("-")[1], "none");
+}, true);
+window.addEventListener("message", e => { const m = e.data; if (!m || m.src !== "ui-parent" || m.type !== "state") return; Object.keys(OPT).forEach(q => { const v = (m.picks || {})["b6-" + q]; if (v) setPick(q, v); }); });
+try { const o = JSON.parse(localStorage.getItem("pcMix") || "{}"); Object.keys(o).forEach(q => setPick(q, o[q])); if (Object.keys(o).length) window.addEventListener("load", () => setTimeout(() => { const pk = {}; Object.keys(o).forEach(q => pk["b6-" + q] = o[q]); window.postMessage({ src: "ui-parent", type: "state", picks: pk }, "*"); }, 800)); } catch (e) {}
+paintKeys();
+document.getElementById("copy").onclick = async () => { const ta = document.getElementById("mixtxt"), m = document.getElementById("copymsg"); try { await navigator.clipboard.writeText(ta.value); m.textContent = "Copied. Paste it in the chat."; } catch (e) { ta.focus(); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e2) {} m.textContent = ok ? "Copied. Paste it in the chat." : "Text is selected: press Ctrl+C."; } };
+
+let paused = false, shown = 0, t0 = performance.now();
+document.getElementById("pause").onclick = e => { paused = !paused; e.target.textContent = paused ? "Play all" : "Pause all"; e.target.classList.toggle("on", paused); if (!paused) t0 = performance.now() - shown * 1000; };
+function tick(now) { if (!paused) shown = Math.max(0, (now - t0) / 1000); const vh = innerHeight; minis.forEach(m => { const r = m.getBoundingClientRect(); if (r.bottom > -50 && r.top < vh + 50) m._draw(shown); }); requestAnimationFrame(tick); }
+requestAnimationFrame(tick);
+</script></body></html>

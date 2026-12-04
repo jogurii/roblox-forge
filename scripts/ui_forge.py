@@ -548,7 +548,9 @@ def generate_asset_manifest_luau(registry: Dict[str, Any]) -> str:
         "AssetManifest.Decals = {",
     ]
     for e in entries:
-        if e["asset_type"] == "Decal":
+        if e["asset_type"] == "Image":
+            lines.append(f'	{e["key"]} = {{ decal = "", image = "{e["rbxassetid"]}" }},')
+        elif e["asset_type"] == "Decal":
             preferred = e["image_id"] or e["rbxthumb"] or e["rbxassetid"]
             lines.append(f'\t{e["key"]} = {{ decal = "{e["rbxassetid"]}", image = "{preferred}" }},')
     lines.append("}")

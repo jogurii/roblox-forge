@@ -107,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
     p_up.add_argument("file")
     p_up.add_argument("--name", default=None)
     p_up.add_argument("--desc", default="Uploaded via RobloxForge local toolkit")
-    p_up.add_argument("--asset-type", choices=["Decal", "Model", "Audio", "Animation"], default=None)
+    p_up.add_argument("--asset-type", choices=["Image", "Decal", "Model", "Audio", "Animation"], default=None)
     p_up.add_argument("--force", action="store_true")
 
     p_dec = sub.add_parser("resolve-decal", help="Resolve a Roblox Decal ID to its underlying Image ID or rbxthumb")
@@ -278,6 +278,35 @@ def main(argv: list[str] | None = None) -> int:
     p_a2s = sub.add_parser("asset-to-studio", help="Batch-upload files/dir to Open Cloud & export AssetManifest.luau")
     p_a2s.add_argument("inputs", nargs="*", help="Asset files or folders to upload before building manifest")
     p_a2s.add_argument("--out", default=None, help="Output AssetManifest.luau path")
+    p_a2s.add_argument("--ids-file", default=None, help="Also write/merge a markdown table: name | image id | source")
+    p_up.add_argument("--ids-file", default=None, help="Also write/merge a markdown table: name | image id | source")
+    sub.add_parser("studio-image-id-snippet", help="Print the Studio Luau that turns a Decal id into its Image id (fallback when no legacy-asset:manage)")
+
+    p_bw = sub.add_parser("brick-word", help="Brick-built word (HUD banner / sticker): 5x7 brick font, styles chunky|stacked, via headless Blender")
+    p_bw.add_argument("word")
+    p_bw.add_argument("out_dir")
+    p_bw.add_argument("--style", choices=["chunky", "stacked"], default="chunky")
+    p_bw.add_argument("--color", default="orange", help="chunky: one colour name or #rrggbb")
+    p_bw.add_argument("--colors", nargs="+", default=None, help="stacked: letter colours cycled (names or #rrggbb), default red yellow blue green")
+    p_bw.add_argument("--pitch", type=float, default=11.0, help="camera height angle in degrees")
+    p_bw.add_argument("--yaw", type=float, default=6.0, help="camera side angle in degrees (0 = straight on)")
+    p_bw.add_argument("--res", default="2000x800")
+    p_bw.add_argument("--no-sticker", action="store_true", help="skip the white rim + dark outline sticker")
+
+    p_ev = sub.add_parser("evidence", help="Review evidence: contact sheet of a video, side-by-side images, labelled grid, frame grabs")
+    ev = p_ev.add_subparsers(dest="ev_cmd", required=True)
+    e1 = ev.add_parser("contact", help="mp4 -> labelled grid of N evenly spaced frames")
+    e1.add_argument("video"); e1.add_argument("out")
+    e1.add_argument("--frames", type=int, default=12); e1.add_argument("--cols", type=int, default=4); e1.add_argument("--width", type=int, default=480)
+    e2 = ev.add_parser("side", help="2+ images -> labelled side-by-side at the same height")
+    e2.add_argument("images", nargs="+", help="images then the output path as the LAST argument")
+    e2.add_argument("--labels", nargs="+", default=None); e2.add_argument("--height", type=int, default=720)
+    e3 = ev.add_parser("grid", help="images -> labelled sheet (last positional = output path)")
+    e3.add_argument("images", nargs="+")
+    e3.add_argument("--labels", nargs="+", default=None); e3.add_argument("--cols", type=int, default=2); e3.add_argument("--cell", type=int, default=640)
+    e4 = ev.add_parser("frames", help="extract frames at given times (seconds)")
+    e4.add_argument("video"); e4.add_argument("out_dir")
+    e4.add_argument("--times", nargs="+", type=float, required=True); e4.add_argument("--width", type=int, default=None)
 
     sub.add_parser("tier2-status", help="Inspect optional Tier 2 local AI GPU/repos readiness")
     sub.add_parser("setup-guide", help="Print recommended local AI install commands for an 8 GB GPU")
@@ -319,7 +348,11 @@ def main(argv: list[str] | None = None) -> int:
         res = open_cloud_uploader.upload_asset(
             args.file, display_name=args.name, description=args.desc, asset_type=args.asset_type, force=args.force
         )
+        if args.ids_file:
+            res["ids_file"] = open_cloud_uploader.write_ids_file([res], args.ids_file)
         print(json.dumps(res, indent=2))
+    elif args.cmd == "studio-image-id-snippet":
+        print(open_cloud_uploader.STUDIO_IMAGE_ID_SNIPPET)
     elif args.cmd == "resolve-decal":
         print(json.dumps(open_cloud_uploader.resolve_decal_to_image(args.decal_id), indent=2))
     elif args.cmd == "sfx":
@@ -441,6 +474,21 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps({"script_path": str(p.resolve()), "rig": args.rig, "anim": args.anim}, indent=2))
         else:
             print(code)
+    elif args.cmd == "brick-word":
+        sys.path.insert(0, str(FORGE_DIR / "creatures"))
+        import brick_word
+        print(json.dumps(brick_word.make_word(args.word, args.out_dir, style=args.style, color=args.color, colors=args.colors,
+                                              pitch=args.pitch, yaw=args.yaw, res=args.res, no_sticker=args.no_sticker), indent=2))
+    elif args.cmd == "evidence":
+        import evidence_forge as ef
+        if args.ev_cmd == "contact":
+            res = ef.contact(args.video, args.out, args.frames, args.cols, args.width)
+        elif args.ev_cmd == "frames":
+            res = ef.frames(args.video, args.out_dir, args.times, args.width)
+        else:
+            *imgs, out = args.images
+            res = (ef.side if args.ev_cmd == "side" else ef.grid)(imgs, out, args.labels, **({"height": args.height} if args.ev_cmd == "side" else {"cols": args.cols, "cell": args.cell}))
+        print(json.dumps(res))
     elif args.cmd == "luau-anims":
         src = luau_keyframe_forge.generate_forge_animations_luau()
         if args.out:
@@ -511,7 +559,8 @@ def main(argv: list[str] | None = None) -> int:
                     uploaded.append(open_cloud_uploader.upload_asset(str(f)))
         reg = open_cloud_uploader.load_registry()
         src = ui_forge.generate_asset_manifest_luau(reg)
-        result = {"uploaded_count": len(uploaded), "total_registry_assets": len(reg.get("assets", {}))}
+        ids_file = open_cloud_uploader.write_ids_file(uploaded, args.ids_file) if args.ids_file else None
+        result = {"ids_file": ids_file, "uploaded_count": len(uploaded), "total_registry_assets": len(reg.get("assets", {}))}
         if args.out:
             p = Path(args.out)
             p.parent.mkdir(parents=True, exist_ok=True)

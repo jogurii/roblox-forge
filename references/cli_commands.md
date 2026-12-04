@@ -80,9 +80,22 @@ Without `--out` these print the module source.
 
 | Command | Arguments | What it does |
 |---|---|---|
-| `upload` | `file` `--name` `--desc` `--asset-type Decal\|Model\|Audio\|Animation` `--force` | Uploads one file; skips files already uploaded unless `--force`. Needs `~/.roblox_forge/.env`. |
+| `upload` | `file` `--name` `--desc` `--asset-type Image\|Decal\|Model\|Audio\|Animation` `--force` `--ids-file ids.md` | Uploads one file; skips files already uploaded unless `--force`. PNG/JPG/BMP/TGA upload as **Image** (the returned id IS the Image id, no Studio step; per the Open Cloud assets guide, 2026-12-04; not yet confirmed live on our key, so a rejected Image upload falls back to Decal). `--ids-file` writes/merges a table `name | image id | source`. Needs `~/.roblox_forge/.env`. |
 | `asset-to-studio` | `inputs...` `--out AssetManifest.luau` | Uploads files/folders, then writes `AssetManifest.luau` (resolves Decal IDs to Image IDs). |
+| `studio-image-id-snippet` | none | Prints the Studio Luau (InsertService:LoadAsset, read `Decal.Texture`) that turns a Decal id into its Image id. Fallback for old Decal uploads; `rbxthumb://` is only 420x420 and breaks sprite sheets. |
 | `resolve-decal` | `decal_id` | Finds the real Image ID (or `rbxthumb://`) behind a Decal ID. |
 
 Uploads are outward-facing: they publish to the user's Roblox account. Confirm with the user before the
 first upload in a session, and never read or print the `.env` key.
+
+## Brick words and review evidence
+
+| Command | Arguments | What it does |
+|---|---|---|
+| `brick-word` | `word out_dir` `--style chunky\|stacked` `--color orange` (chunky) `--colors red blue ...` (stacked) `--pitch 11` `--yaw 6` `--res 2000x800` `--no-sticker` | Brick-built lettering (A-Z 0-9 ! ? . , + - : '): writes the part-list spec, a transparent render and a sticker PNG (white rim + dark outline). Needs headless Blender. Example: `forge_cli.py brick-word "THROW!" assets/words --style chunky --color orange` |
+| `evidence contact` | `video out.jpg` `--frames 12` `--cols 4` `--width 480` | Video -> grid of evenly spaced frames, each labelled with its time. Uses `-map 0:v:0` so Studio mp4 cover streams do not break it. |
+| `evidence side` | `img1 img2 ... out.jpg` `--labels "Before" "After"` `--height 720` | Images side by side at the same height, labelled. |
+| `evidence grid` | `img1 img2 ... out.jpg` `--labels A B C` `--cols 2` `--cell 640` | Labelled sheet of images. |
+| `evidence frames` | `video out_dir` `--times 0.5 1.5 3` `--width 960` | Extracts single frames at the given seconds. |
+
+`block_creature.py` takes optional camera flags (`--cam-pitch --cam-yaw --cam-dist --cam-target-z --cam-res`, or a `camera` object in the spec); without them the camera is unchanged.
