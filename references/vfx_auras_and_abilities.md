@@ -6,6 +6,10 @@ Build front-page visual effects inspired by **Steal An Egg** (rarity & mutation 
 
 ## 1. The 4-Layer Viral Aura Formula (Character / Egg / Pet)
 
+> **Pro VFX Quality Gate (no beginner glows):** Never ship a single-layer glow or fake 2D HTML dot preview. Every hero effect must combine (1) **Core Silhouette** (Blender low-poly ribbon/ring/slash mesh or shader-baked 4×4/8×8 flipbook), (2) **Color-Temperature Gradient** (`ColorSequence`: bright core → rich mid → cool rim + `LightEmission`), and (3) **Physical / Behavioral Characteristic** (moving parts, counter-rotating cores, orbiting moonlets, breathing louvers, inertia) + bounded secondary sparks (`Rate = 0` + `:Emit()`). Always judge real VFX inside Roblox Studio Play mode at 60 fps, never by flat CSS circles.
+
+> **True 60 FPS Turning Rule:** For slow turns (e.g. 4 s/turn = 240 frames at 60 fps), sprite-sheet flipbooks can never hit 60 fps inside Roblox's 1024×1024 texture cap. Use **live 3D `ViewportFrame` / 3D models driven by `RenderStepped`** in Roblox (and **live Three.js WebGL** in HTML previews) for true 60 fps turning. Keep flipbooks only for fast 2D particle bursts (`ParticleEmitter.FlipbookLayout`).
+
 Top Roblox auras never look rich from a single particle emitter alone. Stack **4 cheap layers** cleanly:
 
 1. **Ground Anchor Layer:** Spinning glowing `magic_circle` / neon ring on the floor (`Decal` on flat non-colliding `Part` or rotating `Beam` quad) — grounds the rarity visually in the hub.

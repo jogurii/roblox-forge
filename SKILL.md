@@ -24,12 +24,34 @@ improvising engine rules. When forge's summaries and a domain skill disagree, th
 - **CLI:** `python <skill-dir>/scripts/forge_cli.py doctor` on a new device. Use the Python that has
   `requirements.txt` installed and **no `-I` flag** (isolated mode hides the packages). Every command
   prints JSON: read it. All 37 commands and their arguments: [references/cli_commands.md](references/cli_commands.md).
+- **ComfyUI Local Visual Hub (`D:\ComfyUI`):** for 2D thumbnails, Reveal Card art, VFX textures, upscaling (`4x-UltraSharp`), and local video gen, use `python <skill-dir>/scripts/comfy_bridge.py status|run <workflow.json> --out <dir> --prompt "..."` (auto-unloads VRAM after every job so it never collides with `E:\RobloxForge_AI` or `kinearc`). Templates live in `D:\ComfyUI\workflows\roblox_forge\` and `D:\ComfyUI\workflows\kinearc\`.
 - **Blender:** not needed. The CLI runs Blender headless for rigging, decimation, FBX export and 3D icon
   renders. Use `blender-mcp` only for hand edits in a live Blender window.
 - **Uploads publish to the user's Roblox account.** Confirm before the first upload in a session, and never
   read or print `~/.roblox_forge/.env`.
 - **Style:** if the project names a style profile (`references/styles/*.md`), follow it. Otherwise don't
   copy another game's look; derive the style from the user's reference (Phase 1).
+
+## Consistency first
+Consistency is the weak spot of AI work, so it is checked, not assumed. It comes before novelty.
+- **Find the family before making anything.** Every new thing belongs to an existing set: cubes, creatures,
+  icons, buttons, panels, sounds, motion, words. List that set's rules first (part skeleton, sizes, palette,
+  materials, outline, fonts, corner radius, timings and easing, sound key and instruments, naming) from the
+  real files (specs, style profile, Style/ToyPop values, approved renders), not from memory.
+- **Same build, change only the signature.** A new member reuses the family's construction (copy the spec of
+  the closest member) and changes only what makes it itself (colour, emblem, one detail). No new shapes,
+  techniques or styles unless the owner asked for a new family.
+- **Side by side before it is shown.** Put the new piece next to existing members (lineup, HUD, board) and
+  check it reads as one family. Flat drawings next to 3D renders, a different camera or light, another font,
+  or other timing are defects.
+- **Every option and every recommendation is consistent.** Options on a board only differ in the thing being
+  asked; everything else matches what is already approved. Each recommendation says how it fits the family
+  (or what it would break) as part of its reason.
+- **Inconsistency found = stop and fix first,** also when nobody asked: name it to the owner with the
+  side-by-side.
+- **UI Kit First + Same-Pixels Rule (before building any HUD or menu):** lock one original Art UI Kit Sheet in `active-board.html`, then generate the **real 2× 9-slice `SliceCenter` PNGs** and preview those exact PNGs on the board before uploading the same PNGs to Studio — never translate fake CSS into flat `Frame`s: [references/ui_kit_workflow.md](references/ui_kit_workflow.md).
+- **All-Aspects Detail Inventory + Locked Manifest (zero silent guessing or hallucination):** before building any creative system (UI + hidden sub-menus, cutscenes, animation, rigging, maps, VFX, SFX), present every small detail on `active-board.html` with ★ Recommended picks, save all approved values into one `design-manifest.json`, and read that manifest + target script before any edit: [references/board_to_studio.md](references/board_to_studio.md).
+- **Per-Task Craft Research Gate (NEVER invent generic motion/VFX/SFX from scratch):** before designing or coding *any* creative task (unboxing, cutscene, animation, VFX, SFX, cinematics, UI transitions), FIRST check which domain skills apply (`game-feel`, `roblox-animation-vfx`, `roblox-camera`, `roblox-audio`, `motion-design`, `shot-director`, `screenplay-and-scene-writing`, `comfyui-workflow`) AND research 2–3 real hit-game references via `search_web` (or user-provided clips/links; do not depend on direct TikTok/YouTube scraping where TLS/bot-gates fail). Extract concrete timing, anticipation, squash-stretch, hit-stop, camera punch, and audio-layer beats into a short **Reference Breakdown** on `active-board.html` before building: [references/reference_driven_workflow.md](references/reference_driven_workflow.md).
 
 ## The owner picks every creative choice
 Forge makes options; the owner chooses. Nothing creative goes into the place until the owner has seen or
@@ -63,6 +85,7 @@ task: [references/task_loop.md](references/task_loop.md) (brief, checkpoint, imp
   as the project's style profile. See [references/reference_driven_workflow.md](references/reference_driven_workflow.md).
 - Design the first minute and the core loop with `roblox-game-design` + `roblox-player-psychology`;
   forge's genre patterns are in [references/viral_blueprint.md](references/viral_blueprint.md).
+- **Lead Designer & Retention Checkpoints (A–E):** run the structured gates in [references/lead_designer_checkpoints.md](references/lead_designer_checkpoints.md) automatically at their triggers — **A** (new game/pivot), **B** (new gameplay/social/shop feature + 10-point Pre-Mortem), **C** (economy/RNG/price change + Python D0–D30 simulation), **D** (milestone playtest & first-minute check before moving on), **E** (pre-launch packaging & 4-week LiveOps calendar).
 - Plan desktop, phone and console UI from the start, not as an afterthought.
 
 ### Phase 1b: Decide before you build
@@ -78,6 +101,11 @@ Each item skipped here came back as a rejected round later. Get these approved f
 
 ### Phase 2: World and systems
 - Map layout, scale, sightlines and prop variation: [references/map_building.md](references/map_building.md)
+  (also z-fighting at scale, gap and hole scans, placement rules, path networks and the map review walk).
+- Brick-toy look that never reads flat (panel texture, nature recipe, part budgets):
+  [references/styles/toy-studs-panel.md](references/styles/toy-studs-panel.md).
+- Swaying grass, leaves and flowers, brush reactions and weather wind:
+  [references/living_world_motion.md](references/living_world_motion.md).
   with `roblox-building` and `roblox-lighting`.
 - Architecture, saves, remotes and economy: `roblox-architecture`, `roblox-data`, `roblox-networking`,
   `roblox-security`, `roblox-simulator-economy`. Forge-only patterns (offline progress, steal/trade locks,
@@ -125,6 +153,7 @@ Bring FBX files into Studio with Studio's `rbx-import-asset` skill, or `upload -
 - Effects code: `roblox-animation-vfx`; impact feel: `game-feel`; mix: `roblox-audio`.
 - Sound set: follow [references/audio_workflow.md](references/audio_workflow.md) (palette and key first,
   `sfx-batch` takes with clean-up and a listening page, owner picks, licence per file, then upload).
+- **Multimodal Audio Self-Listen Gate:** before putting generated SFX, BGM, or voice takes on `active-board.html` (or uploading to Studio), listen to the candidate WAV/OGG files directly via multimodal `read_file` (or `gemini-api-cli` when audio reading is unavailable in the host) and reject any take with clipped tails, hiss/noise-suppression artifacts, dead silence, or an off-family vibe. Only clean, vetted takes reach the owner's board.
 - Forge adds auras, mutations and multi-beat abilities ([references/vfx_auras_and_abilities.md](references/vfx_auras_and_abilities.md)),
   the `ForgeVFX` controller (`vfx-luau`) and `ForgePacing` (`pacing-luau`: screen veils, bobbing, sway, ambience).
 - Keep effects client-side, distance-culled and pooled; give attacks a readable wind-up before impact.
@@ -147,9 +176,16 @@ Follow `roblox-studio-workflow`'s verification ladder and report what ran and wh
   before/after images (see `references/cli_commands.md`).
 - `ForgeCompatAudit` (`compat-luau`): UI score across Phone, Tablet, Console and Desktop.
 - `ForgePlaytestBot` (`playtest-bot`): cycles every modal, drawer and menu, including gamepad focus.
+- **Live Input Playtest Gate (gameplay, controls, catching, cutscenes):** do not rely on static screenshots alone for interactive mechanics or cinematics. During Play Solo, drive real player input with Studio MCP's `character_navigation`, `user_keyboard_input`, and `user_mouse_input` while recording with `video_capture`, then inspect the frames/video to verify camera timing, hit-stop, input responsiveness, and cutscene pacing before handing off.
 - Studio skills: `rbx-device-simulator-lua` (device screenshots), `rbx-unit-test`, `rbx-debug`,
   `rbx-perf-profiling`, `rbx-luau-heap-profiling`, `rbx-scene-analysis`, `rbx-network-simulator`.
 - Look check: new vs approved reference side by side, in the report, before telling the owner it matches.
+- **Pick match gate (every owner pick the change touches):** read the `build-spec-<topic>.json` values back from
+  the place with `execute_luau` (colours, sizes, durations, easing, font) and list spec vs place in a table, then a
+  Studio capture next to the picked board card as one picture; name every difference. A difference not in the spec
+  is a bug. Combined looks (a whole menu, the HUD) go through a dev-only DevSheets preview the owner approves before
+  wiring. Details: [references/board_to_studio.md](references/board_to_studio.md). Put these gates in the
+  project's own verify skill too (`make-verify-skill`), so they run every time.
 - Checkpoints without git or Rojo: `save_place`, then `python <skill-dir>/scripts/rbxl_sources.py <place.rbxl> <out>`
   and `diff -ruN` two snapshots for review.
 - Before publishing: `roblox-publish-checklist`. Return Studio to Edit mode when done.
@@ -159,17 +195,22 @@ Follow `roblox-studio-workflow`'s verification ladder and report what ran and wh
 | File | Use for |
 |---|---|
 | [task_loop.md](references/task_loop.md) | Task loop, approved register, helper contract, Phase 1b checklist, Studio gotchas |
+| [lead_designer_checkpoints.md](references/lead_designer_checkpoints.md) | Official 5-checkpoint Lead Designer & Retention gates (A–E: Market, Pre-Mortem, Python Economy Sim, Milestone Playtest, Pre-Launch LiveOps) |
 | [cli_commands.md](references/cli_commands.md) | Every CLI command and argument |
 | [asset_sourcing.md](references/asset_sourcing.md) | Reuse vs Studio generation vs local AI vs code |
 | [brick_creatures.md](references/brick_creatures.md) | Brick-built creatures: spec format, render, Parts builder |
 | [skill_orchestration.md](references/skill_orchestration.md) | Which skill or tool owns each step |
 | [reference_driven_workflow.md](references/reference_driven_workflow.md) | Turning a reference into measured targets |
 | [viral_blueprint.md](references/viral_blueprint.md) | Genre patterns, default timings, device targets |
-| [map_building.md](references/map_building.md) | Greybox, sightlines, modular placement |
+| [map_building.md](references/map_building.md) | Greybox, sightlines, placement, z-fighting at scale, gap scans, path networks, review walk |
+| [living_world_motion.md](references/living_world_motion.md) | Foliage sway, brush reactions, weather wind, cost and smoothness checks |
 | [production_systems.md](references/production_systems.md) | Poly budgets, offline progress, steal/trade locks |
 | [icon_and_thumbnail_specs.md](references/icon_and_thumbnail_specs.md) | Icon, thumbnail and HUD icon specs |
 | [vfx_auras_and_abilities.md](references/vfx_auras_and_abilities.md) | Auras, mutations, ability beats |
 | [tier2_local_ai_guide.md](references/tier2_local_ai_guide.md) | Installing and running the local AI models |
 | [audio_workflow.md](references/audio_workflow.md) | Building a matching sound set: sources, licences, takes, listening page |
-| [option_boards_workflow.md](references/option_boards_workflow.md) | Owner picks every small detail: checklist, live option boards, mixing, pick page + Copy fallback |
-| [styles/](references/styles/) | Per-project style profiles (e.g. `bright-simulator-hud.md`) |
+| [board_to_studio.md](references/board_to_studio.md) | Approved pick to Studio: build spec, web-to-Roblox table, preview, match check |
+| [option_boards_workflow.md](references/option_boards_workflow.md) | Owner picks every small detail: checklist, live option boards, mixing, single active-board cleanup |
+| [artcraft_mcp.md](references/artcraft_mcp.md) | PhotoCraft & FigCraft MCP setup: layered 2D raster polish & auto-layout UI mockups |
+| [toy_art_and_vfx_craft.md](references/toy_art_and_vfx_craft.md) | Anti-beginner 3D toy art direction, beveled MeshPart & custom VFX craft gates |
+| [styles/](references/styles/) | Per-project style profiles (`bright-simulator-hud.md`, `toy-studs-panel.md`) |

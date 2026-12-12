@@ -35,3 +35,17 @@ Third-person Roblox cameras clip or zoom awkwardly if world floor/wall colliders
 ## Step 4: Live Studio Evidence Gate
 
 SKILL.md Phase 6, including the side-by-side with the reference and the UI gate.
+
+## Step 5: Per-Task Craft Research Gate (Animations, Cutscenes, VFX, SFX, Cinematics)
+
+Do **not** stop at a Phase 1 whole-game reference. Whenever you start a specific creative task (e.g., an unboxing cutscene, capture animation, reveal card, boss intro, coin burst, or SFX set), **never invent generic placeholder motion from memory**:
+
+1. **Load the matching domain skills first** (`game-feel`, `roblox-animation-vfx`, `roblox-camera`, `roblox-audio`, `motion-design`).
+2. **Research 2–3 real hit-game references via `search_web`** (GDC talks, animation/VFX breakdowns, YouTube/TikTok creator breakdowns, or user-shared clips). *Tool reality check:* prefer `search_web` + text/frame breakdowns over direct TikTok/YouTube video scraping, which often fails on Windows TLS or anti-bot gates.
+3. **Extract concrete craft beats** — never vague adjectives:
+   - **Anticipation & Squash/Stretch:** exact compression/stretch ratios, lean angles, pause before impact.
+   - **Tempo & Tension Curve:** escalating rhythm (slow → tighter → freeze/hit-stop → release) instead of linear/even timing.
+   - **Hit-Stop & Micro-Shake:** exact freeze duration (`60–120 ms`) + damped camera recoil/FOV punch.
+   - **Secondary Motion & VFX Layers:** anticipation glow/cracks/sparks → impact flash/shockwave → lingering confetti/particles → settle overshoot.
+   - **Audio Sync:** build-up riser/clicks → silent micro-gap (`40–80 ms`) → punchy impact pop → celebratory tail.
+4. **Show the Reference Breakdown + visual options on `active-board.html`** before coding in Studio so the owner sees *why* the motion feels great and can lock or tweak the beats.

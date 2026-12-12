@@ -62,7 +62,16 @@ Get these approved before code; each one we skipped cost a rejected round:
 - Right after Play starts the server may report "Target is not reachable": retry.
 - Studio captures don't draw the Roblox top bar: judge top-bar layout from measured insets or the Device Simulator.
 - `video_capture` mp4s carry an extra cover stream: read frames with `ffmpeg -map 0:v:0`.
-- Edit-mode `require` can return stale modules after edits: check in Play.
+- Edit-mode `require` can return stale modules after edits: check in Play, or rebuild in Edit from a fresh
+  `:Clone()` of the module folder (require the clone, then destroy it). Tests that require shared modules
+  can still fail falsely in Edit; trust the Play run.
+- A `--` comment inside a one-line table (`{ a, b, -- note ... }`) swallows the rest of the line, the module
+  fails to load and a generator stops half-way (it happened twice). Put comments on their own line, and
+  keep a test that clones the build folder and `require`s every ModuleScript.
+- `script_grep` / `script_read` may return nothing while Play runs: stop Play first. `screen_capture` with
+  a camera position works in Edit mode too.
+- Before switching to another AI or model, save the place and make a checkpoint folder (place file, handoff
+  notes, ledger, code snapshot as text, README with restore steps), and note it in the handoff.
 - Client scripts can't touch `MaterialService` variants ("lacking capability Plugin").
 - A line starting with `(` right after a call or `{}` is "ambiguous syntax" and stops the whole script.
 - Studio renders slowly when unfocused; captures time out if Studio is minimized.
