@@ -121,3 +121,33 @@ A map built from hundreds of blocks z-fights in places nobody placed by hand. Ru
 - List every problem seen, with its photo, even the ones out of scope. The owner will find what you skip.
 - Label rough work honestly on boards ("blockout", "placeholder") so nobody mistakes it for final.
 - Turn every defect the owner had to point out into an automatic check (see sections 5–7).
+
+
+## 10. Universal Build–Audit–Compose Workflow (Zero Whack-a-Mole, Low Token Cost)
+
+Never fix visual or placement defects one screenshot at a time or rebuild the entire map on every tiny tweak. Use this general workflow for any Roblox build (maps, roads, junctions, interiors, props, or modular kits):
+
+0. **Fresh Research Before Every Design or Polish Pass (Mandatory):**
+   - Before drafting options on a BEFORE board or writing build code for *any* specific map task (layout, cliffs, footpaths, props, lighting, buildings), run fresh web research on current stylized/LEGO/cozy-3D game environment best practices for that exact task.
+   - Cite concrete design principles (e.g., Rule of Triangles, staggered setbacks, multi-tier elevation, pathway hierarchy, buttress engineering) directly on the BEFORE board so options are grounded in craft, not guesswork.
+   - **Strict 90° Grid + Zero-Flicker Partitioning (Preferred for AI-built LEGO/Toy-Brick maps):** Avoid free-angle diagonal ramps cutting across orthogonal terrain rows or trig-curved cliff/beach bands that create seam glitches. Snap terrain, cliffs, ramps, roads, and curbs to a strict 4-stud / 8-stud orthogonal grid, break the "grid trap" with **asymmetric stepped coastlines, staggered plot setbacks, 3–4 elevation tiers, and offshore islets**, and partition touching boxes strictly non-overlapping (or offset layered surfaces by `>= 0.04` studs) so `Flicker_Test` stays at **0 pairs**.
+
+1. **Universal Defect Scanner (run before asking the owner to review):**
+   Keep one fast (~2 s) automated `WorldAudit` test that scans the *entire* build for universal defect classes — catching problems the owner never had to mention:
+   - **Prop-vs-Structure clipping:** Check *every* prop/decor bounding box (including small plants, tufts, lamps, benches, signs — not only trees/rocks) against all walkable and structural surfaces (`Path`, `Paving`, `Curb`, `CurbPost`, `CliffBand`, `Wall`, `Stairs`, `Door`).
+   - **Prop-on-Prop stacking:** Flag unintended overlapping props (e.g. mismatched-scale flowers or tufts stacked on the same spot, or overlapping non-cluster props).
+   - **Full-width junction seam scan:** Never check only road centerlines. Sample across the *full width* (left edge, center, right edge) of every road-to-plaza mouth, ramp apron, bridge head, and doorway to catch green/void gaps, jagged triangular notches, or overhanging trim/joint bands.
+   - **Directional prop orientation:** Any prop with a hero front (flowers, bushes with berries, fruit trees, benches, signs, shopfronts, lanterns) must have its forward vector dot-product `>= 0.35` toward the nearest walkable path, clearing, or sightline (never backwards or sideways).
+   - **Universal support / no floating parts:** Raycast straight down from the bottom of *every* grounded part (every individual grass blade, flower stem, lamp post, sign post, bench leg, rock, tree trunk) against solid ground/structures. If any blade or post hangs past its dune/planter/ledge (`gap > 0.25` studs), fail immediately.
+   - **Path alignment & `SurfaceGui` facing:** When a map uses an orthogonal/grid style, assert axis-aligned `LookVector` on all paths/boardwalks so point-to-point helpers (`CFrame.lookAt`) never slip in unintended diagonals or disconnected stubs. For `SurfaceGui` signs/labels (remember: `NormalId.Front` faces `-Z`, `Back` faces `+Z`), verify text faces the approaching player and reads right-side up.
+2. **Smart Semantic Composer (how to assemble things cleanly):**
+   Replace scattered ad-hoc `CFrame` drops with one shared `Place` / `Compose` helper:
+   - **Auto-clearance:** Before parenting a prop, test `GetPartBoundsInBox` against roads/curbs/walls/existing props; nudge outward along the surface normal or skip if blocked.
+   - **Auto-facing:** Compute yaw toward the nearest road segment, clearing center, or landmark (+ small ±15–25° organic jitter) instead of random `0..2π`.
+   - **Cluster recipes:** Assemble Big–Medium–Small groups (hero anchor + supporting medium + base details tucked at roots/corners) from reusable recipes so every zone looks hand-composed and balanced across all quadrants.
+   - **Budget-neutral repeated zones (`×N`):** When dressing repeated zones (player plots, bases, arenas, stalls), clear placeholder foliage/clutter first and budget `per-zone × N` so detailed builds stay well inside the place's part budget.
+3. **Batch-fix by root cause + fast zone-only iteration:**
+   - Never hard-code "move prop #4 by 2 studs"; fix the generator rule so *every* instance on the map fixes itself at once.
+   - While iterating, rebuild **only the touched zone/module** (<1 s) and re-run `WorldAudit` until it reports **0 defects**.
+   - Run **one** full-map rebuild + **one** full Play test suite + **one** visual review pass at the end before saving.
+   - **Close-up (5–8 studs) & straight top-down junction inspection:** Wide 30-stud and low-angle shots hide floating blades, curb clips, backwards signs, and crooked/disconnected path joins. Before handing off to the owner, capture and inspect at least **one close-up photo at 5–8 studs** for every new/modified prop or sign, plus **one straight top-down overhead shot** of every new/modified path, ramp, bridge, or zone junction.

@@ -58,7 +58,13 @@ from the Studio MCP server: load them with `get_roblox_skill` (list them with `l
 | Need | Use |
 |---|---|
 | Download a reference gameplay video | `yt-dlp` skill (ask before downloading) |
-| Measure timing, colours and audio from a video | `kinearc` skill (`extract_full_motion.py`, `measure_shapes_colors.py`, `extract_audio_style.py`) |
+| Measure timing, colours and audio from a video, or render 4K 60 fps game trailers/Shorts | `kinearc` skill (`extract_full_motion.py`, `measure_shapes_colors.py`, `extract_audio_style.py`, `kinearc_cli.py`); add `captions` if exporting separate green-screen/ProRes alpha captions for After Effects |
+| Extract exact UI/HUD palette, type scale & button states from a screenshot/site | `extract-taste` + `refine-taste` skills (feeds UI Kit Sheet & `references/styles/`) |
+| Original creative choices for a new game, mechanic twist, creature family, theme, or title | `antialgorithm` skill (use for open choices before locking a family; Consistency First wins once a family is approved) |
+| Interactive offline visual simulator or spatial/economy "what-if" explainer | `visualize` skill |
+| Chunky brick/voxel 3D, 2D raster polish, or local UI layout mockups | `references/artcraft_mcp.md` (`Blockbench`, `PhotoCraft` MCP, `FigCraft` MCP, default local UI pipeline; no Figma/FrameWisp needed) |
+| Stylized fake-3D rotatable pixel-art prop/turntable (retro mini-games or companion web art only, not Roblox 3D meshes) | `sprite-stacking` skill |
+| Scroll-driven promotional landing page or devlog showcase for the game | `scrolltide-ai-studio` skill |
 | Web research on current patterns | The session's web search tool, or `rbx-docs-search` for Roblox docs |
 | Game icon or logo design | `logo-design` skill, then `forge_cli.py icon` / `thumbnail` |
 | Hand edits in a live Blender window | `blender-mcp` (needs Blender open with the add-on). Rigging and decimation don't need it: the CLI runs Blender headless. |

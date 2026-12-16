@@ -20,3 +20,20 @@ Both **PhotoCraft** (layered raster editor) and **FigCraft** (vector/UI layout e
 - **Live Bridge mode** (watch edits live in the open desktop app):
   - Launch app with `--control 7990 --control-token-file <token>`, then run `<tool>-cli.exe mcp --bridge 127.0.0.1:7990 --control-token-file <token>`.
 - Register in Claude Code / Antigravity MCP config as a standard `stdio` server pointing at `photocraft-cli.exe` / `figcraft-cli.exe` with `["mcp"]`.
+
+## Zero-Redundancy UI & Ecosystem Map (Single Owner per Job)
+Do not mix overlapping tools for the same step. Each tool in the local stack owns one clear job:
+
+| Job | Primary Owner | Handoff / QA |
+|---|---|---|
+| Reference video DNA & 4K 60 fps game trailers/Shorts | **`kinearc`** (+ `yt-dlp`) | Exports `STYLE.md` measurements for Phase 1, or final 4K promos |
+| Chunky LEGO / voxel 3D models (cubes, creatures, coins) | **`Blockbench`** (+ Luau `Kit.*`) | `.glb`/`.fbx` or part-list Luau specs → Studio |
+| 2D base art, thumbnails, VFX textures | **`ComfyUI`** (`D:\ComfyUI`) | Auto-unloads VRAM → hand off to `PhotoCraft` for polish |
+| 2D raster polish (sticker icons, outlines, bevels, badges) | **`PhotoCraft` MCP** | Exports clean 2× PNGs → `roblox-forge` Open Cloud upload |
+| UI layout, auto-layout frames, design tokens & 9-slice specs | **`FigCraft` MCP** (default, 100% free & local) | Exports PNGs/JSON → clean Luau `ScreenGui` + `ForgeCompatAudit ≥ 95` |
+| Smooth 3D, auto-rigging, decimation & VFX flipbooks | **`Blender`** (`bpy` headless / `blender-mcp`) | Exports FBX/flipbook PNGs → Studio |
+| Live place edits, HTML Review Boards, Playtests & QA | **`Roblox_Studio` MCP** + **`roblox-forge`** | `board_vs_studio_check.py`, `RunUnitTest`, 60 fps `video_capture`, `ForgeCompatAudit` |
+
+### Why Figma + FrameWisp is NOT required
+- **Default path (`FigCraft` MCP → `PhotoCraft` → `roblox-forge` Luau):** 100% free, local, unlimited, and fully AI-scriptable end-to-end with `Shared.Strings` localization, gamepad focus, and `ForgeCompatAudit ≥ 95`.
+- **FrameWisp** only works inside Figma.com (not inside FigCraft) and uses a manual 6-character code with a daily free cap. Treat it strictly as an optional manual path if the owner chooses to design a hero screen in Figma — never add it as a `roblox-forge` dependency. If a screen is ever imported from FrameWisp, strip any auto-injected FrameWisp animation scripts immediately, wire our own `Strings` + `InputController` + `SpringUI`, and run `ForgeCompatAudit ≥ 95`.
