@@ -89,7 +89,23 @@ task: [references/task_loop.md](references/task_loop.md) (brief, checkpoint, imp
 - Design the first minute and the core loop with `roblox-game-design` + `roblox-player-psychology`;
   forge's genre patterns are in [references/viral_blueprint.md](references/viral_blueprint.md). When inventing open creative choices for a new game, mechanic, creature family, world theme, or title, run `antialgorithm` first so option boards offer genuinely distinct concepts rather than generic simulator clones (once a family is approved, Consistency First wins).
 - **Lead Designer & Retention Checkpoints (A–E):** run the structured gates in [references/lead_designer_checkpoints.md](references/lead_designer_checkpoints.md) automatically at their triggers — **A** (new game/pivot), **B** (new gameplay/social/shop feature + 10-point Pre-Mortem), **C** (economy/RNG/price change + Python D0–D30 simulation), **D** (milestone playtest & first-minute check before moving on), **E** (pre-launch packaging & 4-week LiveOps calendar).
-- Plan desktop, phone and console UI from the start, not as an afterthought.
+- Plan desktop, phone and console UI from the start, not as an afterthought. Most players are on phones:
+  design for touch and a low-end phone first, then scale up.
+- **Lock the KPI targets** with the owner before anything is built, and write them in the project's
+  `design-manifest.json`: D1 and D7 retention, average session length, first-minute drop-off, payer
+  conversion. Checkpoints D and E and the soft launch in Phase 7 grade against these numbers; without them a
+  playtest has no pass or fail.
+
+### Phase 1a: Greybox prototype (core loop proven before any art)
+Assets, option boards and polish are expensive; spend them only on a loop that is already fun.
+- Build the core loop with plain Parts, default UI and placeholder sounds: the moment-to-moment verb, one
+  reward, one upgrade. No custom art, no option boards yet.
+- Playtest it: the owner plus 2-5 people who have never seen it. Watch without explaining. Record whether
+  they understand the goal within 10 seconds, what they do in the first minute, and whether they ask to keep
+  playing.
+- **Gate:** the owner says the greybox is fun as it is, or the concept goes back to Phase 1 (change the loop
+  or pivot). Never fix a dull loop with art or VFX.
+- Keep the greybox place as a checkpoint; later phases replace its parts, they don't rebuild the logic.
 
 ### Phase 1b: Decide before you build
 Each item skipped here came back as a rejected round later. Get these approved first (checklist in
@@ -113,6 +129,12 @@ Each item skipped here came back as a rejected round later. Get these approved f
 - Architecture, saves, remotes and economy: `roblox-architecture`, `roblox-data`, `roblox-networking`,
   `roblox-security`, `roblox-simulator-economy`. Forge-only patterns (offline progress, steal/trade locks,
   poly budgets): [references/production_systems.md](references/production_systems.md).
+- **The server owns every outcome.** The client sends intent only; the server checks type, range, distance,
+  cooldown and rate before acting, and reads prices from its own data. For movement and combat, load Studio
+  `rbx-server-authority` and build on Server Authority instead of hand-written speed or teleport checks.
+- **Saves:** ProfileStore (or `UpdateAsync` with a session lock), never `SetAsync` for player data, every
+  DataStore call in `pcall` with retry. **Purchases:** `ProcessReceipt` grants after a durable save and once per
+  `PurchaseId`; audit with Studio `rbx-process-receipt-misuse`. Both are proven in Phase 6's data and purchase gate.
 - Robux offers: look for fair shop chances in every system, and apply the fair shop rule in
   `production_systems.md` §4 (honest timers, visible odds, no pay-to-skip core fun).
 
@@ -191,7 +213,30 @@ Follow `roblox-studio-workflow`'s verification ladder and report what ran and wh
   project's own verify skill too (`make-verify-skill`), so they run every time.
 - Checkpoints without git or Rojo: `save_place`, then `python <skill-dir>/scripts/rbxl_sources.py <place.rbxl> <out>`
   and `diff -ruN` two snapshots for review.
+- **Data and purchase gate (required before any public test; saves and Robux are the mistakes players never
+  forgive):** in a multi-client Team Test or two published test servers, prove: (1) join, leave and rejoin
+  quickly on another server, then confirm no rollback and no duplicated item; (2) shut a server down while it is
+  saving, then confirm the last durable save loads; (3) DataStore errors (budget exhausted or a forced `pcall`
+  failure) retry and never write empty data; (4) one developer product bought twice in a row and once with the
+  server killed mid-grant is granted exactly once per `PurchaseId`. Audit receipts with Studio
+  `rbx-process-receipt-misuse`. Fire every remote with wrong types, NaN, negative, huge and out-of-range values
+  and confirm the server rejects each one.
 - Before publishing: `roblox-publish-checklist`. Return Studio to Edit mode when done.
+
+### Phase 7: Soft launch, then LiveOps
+Publishing is the start of the loop. Never put ads or influencer money into a game before its retention is
+proven.
+- **Soft launch:** public, no promotion, about 1-2 weeks (a community rule of thumb, not a Roblox number). Watch
+  server stability, moderation reports, crashes and errors (`get_console_output` in test servers, the Creator
+  Hub error report), and the funnel from `AnalyticsService` (`production_systems.md` §6).
+- **Grade against the Phase 1 KPI targets** and decide with the owner: promote (targets met), fix and re-test
+  (first minute, mobile controls and tutorial length are the usual culprits), or pivot (back to Phase 1).
+  Show the numbers next to the targets; don't summarise them as "good".
+- **LiveOps loop:** measure, change, release, measure again. Tune values live and run A/B tests with Studio
+  `rbx-configs-experimentation` (ConfigService) instead of republishing for every number. Plan the 4-week
+  calendar from Checkpoint E. Updates add variety (new places, mechanics, social moments), not only longer
+  grinds; check each content update against Checkpoint B.
+- After each update, rerun the Phase 6 data and purchase gate if saves, the economy or the shop changed.
 
 ## Reference files
 

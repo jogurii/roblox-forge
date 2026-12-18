@@ -52,10 +52,19 @@ Never upload raw high-poly neural meshes (`50k–200k` tris) straight into Roblo
 
 ---
 
-## 5. Multi-Player Audio Mix (`SoundGroups` & Spatial Culling)
+## 5. Multi-Player Audio Mix (Audio API buses & distance curves)
 
-- **Bus Separation (`SoundService`):** Create `MasterGroup` → `MusicGroup` (ducked `-18` to `-24 dB` or lowered dynamically during big reveals) + `SFXGroup` (`-2` dB). Wire 1-click Music/SFX toggles in Settings UI.
-- **Spatial Culling:** Keep shared world/combat SFX parented cleanly to 3D `Attachment` / `BasePart` with `RollOffMinDistance = 12`, `RollOffMaxDistance = 65` so distant players never clip mobile device speakers.
+Build new audio on the Audio API (`AudioPlayer`, `AudioEmitter`, `AudioListener`, `AudioFader`, `Wire`,
+`AudioDeviceOutput`). Roblox discourages `Sound`, `SoundGroup` and `SoundEffect` for new work. Engine rules
+belong to `roblox-audio` and Studio `get_best_practices` (query "Audio API"); forge adds only these targets.
+- **Buses:** one `AudioFader` per bus (`Music`, `SFX`, `UI`) wired into a `Master` fader, then into
+  `AudioDeviceOutput`. 2D sounds (UI, music): `AudioPlayer` → `Wire` → bus fader. 3D sounds: `AudioPlayer` →
+  `AudioEmitter` on the part; the camera's `AudioListener` → `Wire` → `SFX` fader. Music ducks `-18` to `-24 dB`
+  under big reveals; SFX sits near `-2 dB`. The Settings UI's Music/SFX toggles set the bus faders' `Volume`.
+- **Distance:** give shared world and combat emitters a distance curve (`AudioEmitter:SetDistanceAttenuation`,
+  full volume to about 12 studs, silent by about 65) so distant players never clip phone speakers.
+- **Existing games on `Sound`/`SoundGroup`:** keep them working; move a system to the Audio API only when that
+  system is being rebuilt, and say so in the report.
 
 ---
 

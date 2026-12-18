@@ -12,7 +12,8 @@ Write a short sound brief and get the owner's yes:
   (e.g. C major pentatonic) so UI, rewards, jingles and music agree.
 - **Signature motif** (3-5 notes) reused by the reward jingle, level-up and the start of each music track.
 - **Creature voices**: per species one line (size, mood, syllable: "shy high mip", "two bright yips").
-- **SoundGroups** and starting volumes (UI, Rewards, Creatures, Ambience, Music).
+- **Audio API buses** (one `AudioFader` each: UI, Rewards, Creatures, Ambience, Music) and their starting volumes;
+  wiring in `production_systems.md` §5. Not `SoundGroup`, which Roblox discourages for new work.
 
 ## 2. Sources, in order, licence recorded per file
 | Source | Licence | Use |

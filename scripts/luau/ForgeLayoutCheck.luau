@@ -119,9 +119,9 @@ local function reserved(playerGui: PlayerGui, vp: Vector2): { [string]: Rect }
 	end
 	-- (round 5: on touch devices the chat window is a small fading bubble that every game overlaps, so it is only reserved with a mouse / pad)
 	local ti = Players.LocalPlayer:GetAttribute("TestInput")
-	local isTouch = UserInputService.TouchEnabled or ti == "Touch" or ti == "Console" or ti == "Gamepad" -- (console / pad: no chat window drawn over the game)
+	local noChatWindow = UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse or ti == "Touch" or ti == "Console" or ti == "Gamepad" -- (console / pad: no chat window drawn over the game)
 	local okc, cfg = pcall(function() return TextChatService:FindFirstChildOfClass("ChatWindowConfiguration") end)
-	if not isTouch and okc and cfg and (cfg :: any).Enabled == true and (cfg :: any).AbsoluteSize.X > 0 then
+	if not noChatWindow and okc and cfg and (cfg :: any).Enabled == true and (cfg :: any).AbsoluteSize.X > 0 then
 		local p, s = (cfg :: any).AbsolutePosition, (cfg :: any).AbsoluteSize
 		out.RobloxChat = { x0 = p.X, y0 = p.Y, x1 = p.X + s.X, y1 = p.Y + s.Y }
 	end
@@ -132,7 +132,7 @@ function Check.run(opts: Options?)
 	local o: Options = opts or {}
 	local tol = o.overlapTolerance or 1
 	local minGap = if o.minGap ~= nil then o.minGap else 4
-	local touch = UserInputService.TouchEnabled
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local minTap = o.minTap or (if touch then 44 else 0)
 	local ignore: { [string]: boolean } = { ModalDim = true } -- (round 6) the dim behind a modal is not an element
 	for _, n in o.ignoreNames or {} do

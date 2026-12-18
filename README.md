@@ -28,7 +28,7 @@ Supports a **Mixed Tier 1 + Tier 2 architecture**:
   - [viral_blueprint.md](references/viral_blueprint.md) — Core retention loops, onboarding chevrons, spring timings, & cross-platform targets
   - [icon_and_thumbnail_specs.md](references/icon_and_thumbnail_specs.md) — `512×512` Store Icons, `1920×1080` Thumbnails, & HUD icon proportions
   - [map_building.md](references/map_building.md) — Concept greybox, sightlines, grid/pivot snapping, Z-fighting fixes, & prop variants
-  - [production_systems.md](references/production_systems.md) — DataStore/ProfileStore session locks, offline progress, anti-exploit, monetization, `AnalyticsService`, `SoundGroups`, & 3D poly budgets
+  - [production_systems.md](references/production_systems.md) — DataStore/ProfileStore session locks, offline progress, anti-exploit, monetization, `AnalyticsService`, Audio API buses, & 3D poly budgets
   - [reference_driven_workflow.md](references/reference_driven_workflow.md) — Extracting style & motion specs from user screenshots/videos (with Kinearc)
   - [skill_orchestration.md](references/skill_orchestration.md) — Which domain skill, Studio `rbx-*` skill or tool owns each step
   - [tier2_local_ai_guide.md](references/tier2_local_ai_guide.md) — Off-C:-drive `ROBLOX_FORGE_AI_DIR` setup, VRAM safety lock, & hardware guide

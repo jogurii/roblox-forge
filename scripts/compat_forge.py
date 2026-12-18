@@ -5,7 +5,7 @@ Part of RobloxForge (Zero-Credit Production Audit Toolkit).
 
 Generates `ForgeCompatAudit.luau` to execute directly in Roblox Studio (`Client` or `Edit` via `execute_luau`)
 and compute exact quantitative scores & issue diagnostics across:
-  - Engine & Mobile GPU Budget (Parts, MeshParts, PreciseConvex colliders, small CastShadow parts, Highlights<=255, Particle rates<=100, StreamingEnabled, SoundGroups)
+  - Engine & Mobile GPU Budget (Parts, MeshParts, PreciseConvex colliders, small CastShadow parts, Highlights<=255, Particle rates<=100, StreamingEnabled, legacy Sound objects)
   - Live UI Geometry & Safe Zones (HUD overlaps, >=44px touch buttons, Topbar clearance, Virtual Thumbstick & Jump zone collisions, Center 65% clear)
   - Console / Gamepad Readiness (Selectable=true ratio, SelectedObject focus management, TV overscan clearance)
   - Responsive UDim2 Simulation across Phone (667x375 & 844x390), Tablet (1024x768), Console TV (1280x720), Desktop (1920x1080)
@@ -50,7 +50,7 @@ end
 -- 1. ENGINE, MEMORY & MOBILE GPU BUDGET AUDIT (Workspace + SoundService)
 ------------------------------------------------------------------------
 local baseParts, meshParts, preciseMeshes, smallShadowParts, highlights, highRateEmitters = 0, 0, 0, 0, 0, 0
-local ungroupedSounds, farSounds = 0, 0
+local legacySounds, farSounds = 0, 0
 
 local function isCharacterDefaultSound(s: Sound): boolean
 	local cur: Instance? = s.Parent
@@ -83,9 +83,7 @@ for _, inst in ipairs(Workspace:GetDescendants()) do
 		end
 	elseif inst:IsA("Sound") then
 		if not isCharacterDefaultSound(inst) then
-			if not inst.SoundGroup then
-				ungroupedSounds += 1
-			end
+			legacySounds += 1
 			if inst.Parent and inst.Parent:IsA("BasePart") and inst.RollOffMaxDistance > 85 then
 				farSounds += 1
 			end
@@ -94,8 +92,8 @@ for _, inst in ipairs(Workspace:GetDescendants()) do
 end
 
 for _, s in ipairs(SoundService:GetDescendants()) do
-	if s:IsA("Sound") and not s.SoundGroup then
-		ungroupedSounds += 1
+	if s:IsA("Sound") then
+		legacySounds += 1
 	end
 end
 
@@ -114,8 +112,8 @@ end
 if baseParts > 800 and not Workspace.StreamingEnabled then
 	addIssue("Mobile", "FAIL", "STREAMING_DISABLED", "Workspace", string.format("%d BaseParts with StreamingEnabled=false", baseParts))
 end
-if ungroupedSounds > 0 then
-	addIssue("All", "WARN", "MISSING_SOUNDGROUP", "SoundService", string.format("%d Sounds not routed to Master/Music/SFX SoundGroups", ungroupedSounds))
+if legacySounds > 0 then
+	addIssue("All", "WARN", "LEGACY_SOUND_API", "SoundService", string.format("%d legacy Sound objects: build new audio on the Audio API (AudioPlayer, AudioFader buses)", legacySounds))
 end
 if Workspace.FallenPartsDestroyHeight > -100 then
 	addIssue("All", "WARN", "FALLEN_HEIGHT_HIGH", "Workspace", string.format("FallenPartsDestroyHeight=%.0f (risk of premature void death)", Workspace.FallenPartsDestroyHeight))
@@ -427,7 +425,7 @@ local report = {
 		highlights = highlights,
 		high_rate_emitters = highRateEmitters,
 		streaming_enabled = Workspace.StreamingEnabled,
-		ungrouped_sounds = ungroupedSounds,
+		legacy_sounds = legacySounds,
 		far_world_sounds = farSounds,
 		lighting_tech = lightingTech,
 		fallen_parts_y = Workspace.FallenPartsDestroyHeight,
