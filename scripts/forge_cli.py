@@ -206,6 +206,14 @@ def main(argv: list[str] | None = None) -> int:
     p_3d.add_argument("--backend", choices=["auto", "triposr", "hunyuan3d", "zerogpu"], default="auto")
     p_3d.add_argument("--mode", choices=["auto", "tier1", "tier2"], default="auto")
 
+    p_ap = sub.add_parser("ai-paint", help="Local Hunyuan3D-2 Paint: texture an existing mesh from one reference image, snapped to a palette (8 GB OK)")
+    p_ap.add_argument("mesh")
+    p_ap.add_argument("image", help="reference view, usually the sheet's front view (background is cut out)")
+    p_ap.add_argument("output_dir")
+    p_ap.add_argument("--name", default="Model")
+    p_ap.add_argument("--palette", help='hex list from the detail sheet, e.g. "#F2F2EF,#C8202A"')
+    p_ap.add_argument("--texture-size", type=int, default=1024)
+
     p_mp = sub.add_parser("mesh-paint", help="Paint parts by rule on a textured mesh: chain tips, twisted rope stripes, decals; --grid to read coordinates")
     p_mp.add_argument("mesh")
     p_mp.add_argument("spec", help="paint JSON (chains[].tip, bands[], decals[]); '-' with --grid")
@@ -482,6 +490,10 @@ def main(argv: list[str] | None = None) -> int:
             backend=args.backend,
         )
         print(json.dumps(res, indent=2))
+    elif args.cmd == "ai-paint":
+        import ai_paint
+        print(json.dumps(ai_paint.ai_paint(args.mesh, args.image, args.output_dir, name=args.name,
+                                           palette=args.palette, texture_size=args.texture_size), indent=2))
     elif args.cmd == "mesh-paint":
         import mesh_paint
         print(json.dumps(mesh_paint.paint(args.mesh, args.spec, args.output_dir, name=args.name, grid=args.grid), indent=2))

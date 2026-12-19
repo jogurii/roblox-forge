@@ -59,7 +59,10 @@ the approved sheet into the body plan and shows it to the owner as a short list 
 Claude: `sheet-split --names front left back three_quarter` (check `boxes.png`), then the shape with
 `views-to-3d` (local Hunyuan3D-2mv, free; check the `_input_` cut-outs) or a paid image-to-3D, then `mesh-clean` with the budget and colour count
 (`--views-dir` with the split views when the generator gave shape only, as local Hunyuan3D-2mini/2mv do),
-`--symmetry none` when the body plan says `asymmetric`. Shows `compare.png` and the palette next to the sheet.
+`--symmetry none` when the body plan says `asymmetric`. Then `ai-paint` on that mesh with the front view and
+the palette, and `mesh-paint` for tail and ear tips, ropes or straps, and any charm or badge (AI paint fades
+the back and invents lettering). Shows the sheet next to the model in front, side and back views rendered
+with light and flat shading: an unlit render looks like a sticker and hides how close the model is.
 
 **4. Rig and animate**
 > Rig and animate it. Make the motion lively.
