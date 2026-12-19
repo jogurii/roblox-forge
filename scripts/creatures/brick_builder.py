@@ -201,7 +201,7 @@ class Spec:
                       tiles=tiles, group=group)
 
     def eye(self, name, center, w, h, slant=0.0, colors=None, face_y=None, group="Head"):
-        """Brickling eye on the face plane (y = face_y, faces -y): white, iris, pupil, shine, lash, lid line, flick.
+        """Brick creature eye on the face plane (y = face_y, faces -y): white, iris, pupil, shine, lash, lid line, flick.
         center is the right eye (+x); the left one is mirrored."""
         col = {"white": "white", "iris": "iris", "pupil": "black", "lash": "black", "lid": "red", "flick": "red"}
         col.update(colors or {})
@@ -243,7 +243,7 @@ class Spec:
 
     def expr_eye(self, name, center, w, h, face_y, side="both", slant=0.0, lid=0.0, liner=0.4, iris=1.0, look=0.0,
                  brow=None, under=True, colors=None, group="Head"):
-        """Expressive Brickling eye. center = the +x eye; side picks which eye(s) to build.
+        """Expressive brick creature eye. center = the +x eye; side picks which eye(s) to build.
         lid: 0..1 of the eye covered by a fur-coloured upper lid (0.4 = half-lidded, calm or smug).
         liner: length of the red flick past the outer corner, in eye widths. iris: iris scale.
         look: glance of iris and pupil toward world +x (-1..1, same for both eyes).

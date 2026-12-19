@@ -1,7 +1,7 @@
 """rig-chains: add bone chains (tails, tentacles, ears, wings, hair) with a looping follow-through sway.
 
 Usage (through the CLI):
-  forge_cli.py rig-chains assets/fox/Kitsune_rigged.fbx assets/fox/chains.json assets/fox/rig --name Kitsune
+  forge_cli.py rig-chains assets/creature/Creature_rigged.fbx assets/creature/chains.json assets/creature/rig --name Creature
 Input is a rig-mesh FBX (chains are parented to its bones; its skin weights are kept and only vertices within a
 chain's radius are re-weighted, each to one chain so neighbouring tails never pull on each other) or a plain mesh
 (a Root bone is created). chains.json:

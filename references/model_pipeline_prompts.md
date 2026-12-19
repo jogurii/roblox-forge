@@ -9,7 +9,7 @@ Image-to-3D suits smooth looks: stylized or semi-realistic creatures, vinyl-toy 
 props. It does not suit brick, voxel or panel-and-stud looks; build those from part lists
 ([brick_creatures.md](brick_creatures.md)). Converting a generated mesh to blocks gives a blob.
 
-What a kitsune test on local Hunyuan3D-2mv (8 GB card) showed, so the owner can set expectations first:
+What a test of a many-tailed creature on local Hunyuan3D-2mv (8 GB card) showed, so the owner can set expectations first:
 - The generator keeps the outline and redraws what is inside it. A cartoon head came out narrow and realistic,
   with a long muzzle; tails that overlap on the sheet came out as one merged mass. Ask for a sheet where every
   repeated part is drawn apart in every view.
@@ -83,7 +83,7 @@ drawing; `--views front,back` if the body comes out long and flat), `mesh-reshap
 and to lower triangles for the sheet's facet size. For face markings, crop the sheet's front view at the
 face's box fractions, snap it to the palette, and lay it with a `mesh-paint` decal (alpha from the subject
 mask, edges faded): the drawn face replaces the painter's guess. Test tail or limb turns by the mean outline
-fit over front, side, back and 3/4, never by one view: on the kitsune every turn lowered the mean, and `mesh-paint` for tail and ear tips, ropes or straps, and any charm or badge (AI paint fades
+fit over front, side, back and 3/4, never by one view: on the test creature every turn lowered the mean, and `mesh-paint` for tail and ear tips, ropes or straps, and any charm or badge (AI paint fades
 the back and invents lettering). Shows the sheet next to the model in front, side and back views rendered
 with light and flat shading: an unlit render looks like a sticker and hides how close the model is.
 
@@ -98,10 +98,10 @@ Claude, from the body plan only:
    by size: small light parts swing wider and faster than big heavy ones.
 3. Runs `rig-chains` on the `rig-mesh` FBX. Body weights stay as they are; when `rig-mesh` (UniRig) gave
    several tails one shared chain, list that chain's first bone in `remove_bones`. UniRig names and counts
-   bones differently on every run (one run gave the kitsune one tail chain and ears, the next two tail chains
+   bones differently on every run (one run gave the test creature one tail chain and ears, the next two tail chains
    and no ears), so read this run's bone tree before writing `chains.json`, and add ear chains from the body
    plan when it gave none. Leave `rest_turn` out by default: turning tails back to match the side view
-   shortened them in the front and back views of the kitsune and made the model less like its sheet. Use it
+   shortened them in the front and back views of the test creature and made the model less like its sheet. Use it
    only for a few degrees, and only after comparing all three views with the sheet before and after. A refusal means a `from`/`to` is off the mesh: fix the position; never add `--force` to
    get past it unless the part is real but thinner than its radius.
 4. Shows `sway.png` and the body animation, and names any stretched area.

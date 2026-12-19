@@ -1,7 +1,7 @@
 """sheet-split: cut a turnaround / concept sheet on a plain background into one image per view.
 
 Usage (through the CLI):
-  forge_cli.py sheet-split kitsune_sheet.png assets/fox/views --names front side back three_quarter
+  forge_cli.py sheet-split creature_sheet.png assets/creature/views --names front side back three_quarter
 Takes the background colour as the most common colour along the image border, keeps the tallest row of
 figures (a palette strip or caption row under the views is skipped), splits that row at empty columns, and
 writes each view on a square canvas of the background colour at one shared scale and ground line (view_<name>.png), plus boxes.png

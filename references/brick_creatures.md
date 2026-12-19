@@ -84,9 +84,9 @@ write `Lighting.Technology` (needs RobloxScript capability); set it by hand in P
   group when animation is needed.
 
 ## Big creatures from a turnaround sheet (`brick_builder.py`)
-Hand-placing a few dozen boxes works for small Bricklings. A hero creature that has to match a reference sheet
+Hand-placing a few dozen boxes works for small creatures. A hero creature that has to match a reference sheet
 needs a few hundred, so write a short Python script with `creatures/brick_builder.py` that outputs the spec.
-Worked example: `creatures/examples/brick_kitsune.py` (nine-tailed fox, 241 spec parts).
+Worked example: `creatures/examples/brick_hero_creature.py` (a many-tailed fox, 241 spec parts).
 
 - `lump(name, pos, size, color)`: three overlapping boxes that read as one rounded block. Use these for the body,
   head, upper legs and paws, so limbs are as thick as the body needs instead of one block wide.
@@ -122,19 +122,19 @@ Pick the creature's default expression with the owner from a sheet of presets re
 
 ### Check against the sheet and ship as meshes
 ```powershell
-python scripts/forge_cli.py brick-render kitsune.json renders/              # front, left, back, top, 3/4
+python scripts/forge_cli.py brick-render creature.json renders/              # front, left, back, top, 3/4
 python scripts/forge_cli.py brick-compare sheet_views/ renders/ compare.png  # equal height + silhouette overlay
-python scripts/forge_cli.py brick-export kitsune.json mesh/                  # one textured mesh per rig group
+python scripts/forge_cli.py brick-export creature.json mesh/                  # one textured mesh per rig group
 ```
 - `brick-compare` reads `view_front/left/back.png` (from `sheet-split`). Grey is shared, red is sheet only, blue
   is model only. The overlap number finds proportion errors; it does not prove likeness, so judge the 3/4 and top
   views by eye as well. Expect around 0.7 to 0.8 for a good brick version of a smooth sheet.
-- A creature over about 150 Parts should ship as `brick-export` meshes: the kitsune's 591 Parts become 18 meshes
+- A creature over about 150 Parts should ship as `brick-export` meshes: the worked example's 591 Parts become 18 meshes
   (13.7k triangles) with four 1024 px textures (head, body, legs, tails) and `pivots.json` for the `Motor6D`s,
   in Roblox axes and studs. It also renders `mesh_front/left/q34.png`; compare them with `brick-render` to confirm
   the bake kept panels and colours.
 - `--lite` deletes faces buried inside other boxes of the same group and uses 8-sided studs. `--no-bevel` drops
-  the edge bevels, which are most of the triangles. Kitsune: 13.7k triangles full, 11.3k with `--lite`, 4.1k with
+  the edge bevels, which are most of the triangles. Worked example: 13.7k triangles full, 11.3k with `--lite`, 4.1k with
   both. At play distance the three look nearly the same; up close the no-bevel edges are sharper. Use full for
   shop and inventory close-ups, `--lite --no-bevel` for creatures that follow players around in numbers.
 - In Studio set every MeshPart to RenderFidelity Automatic and CollisionFidelity Box, with CanCollide, CanTouch

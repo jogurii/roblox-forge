@@ -15,7 +15,7 @@ A region is an ellipsoid (center, half sizes); vertices inside `core` of it move
 directly tears the texture at its UV seams).
 
 Usage:
-    python forge_cli.py mesh-reshape assets/fox/fit/Kitsune.glb reshape.json assets/fox/shaped/ --name Kitsune
+    python forge_cli.py mesh-reshape assets/creature/fit/Creature.glb reshape.json assets/creature/shaped/ --name Creature
 Self-check: vertices_moved per region (0 means the box missed the part), tris_out, and the same-height
 comparison with the sheet in front, side, back, 3/4 and top.
 """

@@ -11,7 +11,7 @@ Design depth lives in `roblox-game-design` and `roblox-player-psychology`; code 
 - **Readable "Envy Window":** Make other players' achievements physically visible in the world (oversized carried prizes, glass-walled bases, glowing aura variants, giant floating `$/s` tags). Social visibility turns neighbors into organic competition. Keep it about pride, not pressure: nothing a player can only get by paying should be the main thing on show.
 - **Anticipation -> RNG Spike -> Flex Loop:**
   1. Quick tactile loop (`10–25s` cycle): active skill input (`Timing Bar`, `Dodge`, `Sneak`, `Tap Multiplier`) → collectible reward.
-  2. Unpredictable rarity/mutation roll (`Normal`, `Shiny`, `Golden`, `Crystal`, `Cosmic`, `Titan Scale`) with staged reveal tension (`3x` shake risers + audio escalation + bright flash reveal).
+  2. Unpredictable rarity/mutation roll (`Normal`, `Shiny`, `Golden`, `Crystal`, `Cosmic`, `Giant`) with staged reveal tension (`3x` shake risers + audio escalation + bright flash reveal).
   3. Immediate visible payoff: auto-equips or patrols base generating rolling cash (`$/s`), plus offline-progress hook where fitting.
 
 ## 2. Audio & Cinematics Timing Standards

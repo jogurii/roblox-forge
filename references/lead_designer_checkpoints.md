@@ -8,7 +8,7 @@ Official structured gate checklist for thinking through game ideas, core loops, 
 |---|---|---|---|
 | **A. Concept & Market Gate** | New game idea, major redesign/pivot, or new core loop | Small bugfixes, art/UI polish, isolated refactors | `roblox-game-design`, `roblox-player-psychology`, `roblox-growth-design` |
 | **B. Feature & Pre-Mortem Gate** | Before building any new gameplay feature, progression tier, social system, or Robux offer | Pure visual tweaks or text/bug fixes | `roblox-game-design`, `roblox-player-psychology`, `roblox-monetization` |
-| **C. Economy & Math Gate** | Any change to currencies, prices, Yard/idle income, drop rates, RNG/pity, or milestone costs | Non-economy features | `roblox-simulator-economy`, `roblox-player-psychology` |
+| **C. Economy & Math Gate** | Any change to currencies, prices, idle or base income, drop rates, RNG/pity, or milestone costs | Non-economy features | `roblox-simulator-economy`, `roblox-player-psychology` |
 | **D. Milestone Playtest & First-Minute Gate** | After completing a playable loop or milestone, BEFORE moving to the next major feature | Mid-task WIP edits | `roblox-analytics`, `roblox-studio-workflow` |
 | **E. Pre-Launch & LiveOps Gate** | Before publishing, soft-launch, or shipping a major content update | Local prototype milestones | `roblox-growth-design`, `roblox-publish-checklist` |
 
@@ -60,7 +60,7 @@ Run whenever currencies, prices, drop odds, pity, or income curves are designed 
   - Time to first reward (`<= 30s`) and first upgrade (`<= 3 min`).
   - Time to each major milestone / route unlock (flag any dead zone or choke point).
   - **Sink-to-Faucet ratio** (confirm currency does not inflate into meaninglessness by D7).
-  - **RNG & Pity spread:** Median, 90th percentile, and worst-case pity attempts for every rare/Titan drop.
+  - **RNG & Pity spread:** Median, 90th percentile, and worst-case pity attempts for every rare or boss drop.
 - [ ] **Fairness Guard:** Confirm luck/boost caps are respected and F2P players can reach all core content without hitting a hard paywall.
 
 ---
@@ -80,7 +80,7 @@ Run before publishing, soft-launch, or shipping a major content update.
 
 - [ ] **Packaging Audit (`roblox-growth-design`):** Icon and 3–5 thumbnails are readable at small mobile sizes, show real in-game appeal, and strictly match the first 60 seconds (high PTR, low First-Play Bounce).
 - [ ] **First 4 Weeks LiveOps Calendar Locked:**
-  - *Hourly / Daily:* Scheduled world events (e.g. Titans, hourly wanderer, streaks with 1 forgiven day).
+  - *Hourly / Daily:* Scheduled world events (e.g. a boss event, an hourly rare spawn, streaks with 1 forgiven day).
   - *Weekly (Weeks 1–4):* Lightweight content/event beats planned ahead so D7/D30 retention does not cliff-drop.
 - [ ] **A/B Experiment Backlog Ready:** 1–3 falsifiable hypotheses (`If Y changes because evidence Z, metric X moves without harming counter-metric G`).
 - [ ] **Release Hygiene (`roblox-publish-checklist`):** All dev-only test hooks stripped/guarded, save migrations verified, Studio returned to Edit mode.

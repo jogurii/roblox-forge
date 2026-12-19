@@ -10,8 +10,8 @@ Weights (about 11 GB, once, into HF_HOME): tencent/Hunyuan3D-2 folders hunyuan3d
 hunyuan3d-paint-v2-0-turbo, without hunyuan3d-paint-v2-0-turbo/unet/diffusion_pytorch_model.bin.
 
 Usage:
-    python forge_cli.py ai-paint assets/fox/Kitsune.glb sheets/fox_views/view_front.png assets/fox/ai/ \
-        --name Kitsune --palette "#F2F2EF,#C8202A,#8C1A22,#1E1E1E"
+    python forge_cli.py ai-paint assets/creature/Creature.glb sheets/creature_views/view_front.png assets/creature/ai/ \
+        --name Creature --palette "#F2F2EF,#C8202A,#8C1A22,#1E1E1E"
 Self-check: palette_share in the report (a colour at 0 means the snap missed it), and <name>_aipaint.glb is
 the unsnapped result to compare against.
 """

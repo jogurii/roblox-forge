@@ -1,8 +1,8 @@
 """brick-render, brick-compare, brick-export: check and ship brick creatures written with creatures/brick_builder.py.
 
-    python forge_cli.py brick-render  kitsune.json renders/ --views front,left,back,q34
+    python forge_cli.py brick-render  creature.json renders/ --views front,left,back,q34
     python forge_cli.py brick-compare sheet_views/ renders/ compare.png
-    python forge_cli.py brick-export  kitsune.json mesh/ --texture 1024 --lite
+    python forge_cli.py brick-export  creature.json mesh/ --texture 1024 --lite
     python forge_cli.py brick-kit     props/ kit_out/ --name TownKit
 
 brick-render: orthographic front/left/back/top plus a 3/4 view with the block_creature.py look.

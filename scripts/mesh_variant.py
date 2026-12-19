@@ -1,8 +1,8 @@
 """mesh-variant: palette-swap variants (Golden, Shadow, Bloom...) of one mesh-clean mesh, plus a lineup render.
 
 Usage (through the CLI):
-  forge_cli.py mesh-variant assets/fox/Kitsune.glb assets/fox/Kitsune_palette.png assets/fox/variants --variants golden shadow bloom
-  forge_cli.py mesh-variant Kitsune.glb Kitsune_palette.png out --map my_variants.json
+  forge_cli.py mesh-variant assets/creature/Creature.glb assets/creature/Creature_palette.png assets/creature/variants --variants golden shadow bloom
+  forge_cli.py mesh-variant Creature.glb Creature_palette.png out --map my_variants.json
 The mesh keeps one MeshPart and one TextureID per variant: only the palette PNG changes (or, for a texture
 baked by mesh-clean --views-dir, <variant>_texture.png, recoloured slot by slot), so every variant has the
 same shape as the approved base. Writes <variant>_palette.png per variant, variants.json (hex per palette cell, the

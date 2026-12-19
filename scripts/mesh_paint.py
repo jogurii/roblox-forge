@@ -7,8 +7,8 @@ Rules in one JSON, coordinates as fractions of the mesh's box (x left to right, 
 --grid renders front and side views with lines every 0.1 of the box, for reading those numbers.
 
 Example:
-  python mesh_paint.py assets/fox/Kitsune.glb paint.json assets/fox/painted --name Kitsune
-  python mesh_paint.py assets/fox/Kitsune.glb - assets/fox/grid --grid
+  python mesh_paint.py assets/creature/Creature.glb paint.json assets/creature/painted --name Creature
+  python mesh_paint.py assets/creature/Creature.glb - assets/creature/grid --grid
 """
 from __future__ import annotations
 

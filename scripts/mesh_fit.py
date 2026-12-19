@@ -9,7 +9,7 @@ Run it after mesh-clean (and ai-paint / mesh-paint if used) and before rig-mesh.
 (stacked tails seen from the side) all move with that view's outline, so compare the three views afterwards.
 
 Usage:
-    python forge_cli.py mesh-fit assets/fox/Kitsune.glb sheets/fox_views/ assets/fox/fit/ --name Kitsune
+    python forge_cli.py mesh-fit assets/creature/Creature.glb sheets/creature_views/ assets/creature/fit/ --name Creature
 Self-check: outline_fit_per_pass should rise in every view (about 0.85 to 0.95 is typical); max_move_of_size
 above about 0.08 means the mesh and the sheet disagree on more than proportions.
 """

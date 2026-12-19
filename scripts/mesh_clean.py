@@ -1,7 +1,7 @@
 """mesh-clean: heavy AI mesh -> Roblox-ready low-poly mesh with a flat colour palette, headless.
 
 Usage (through the CLI):
-  forge_cli.py mesh-clean fox_meshy.glb assets/fox/ --name Kitsune --tris 7000 --colors 6
+  forge_cli.py mesh-clean creature_meshy.glb assets/creature/ --name Creature --tris 7000 --colors 6
 Writes <name>.glb, <name>.fbx (palette texture embedded), <name>_palette.png, before.png, after.png and
 compare.png (before | after), and prints a JSON report (triangles in/out, palette hex + share per colour).
 Untextured meshes (local Hunyuan3D shape only): pass --views-dir with sheet-split's view_front/view_side/

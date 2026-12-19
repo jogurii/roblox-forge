@@ -1,6 +1,6 @@
-"""Worked example: a nine-tailed shrine fox measured from a turnaround sheet, built with brick_builder.
+"""Worked example: a hero creature (a many-tailed fox) measured from a turnaround sheet, built with brick_builder.
 
-python brick_kitsune.py <out.json> [expression]      expression: a name in brick_builder.EXPRESSIONS (default elegant)
+python brick_hero_creature.py <out.json> [expression]      expression: a name in brick_builder.EXPRESSIONS (default elegant)
 Sheet fractions (0..1 of the sheet's box) are turned into design units: H = 24 units tall,
 front width 1.049 H, side depth 1.131 H; fx: left to right in the front view, fy: snout to tail tip, fz: up.
 """
@@ -17,7 +17,7 @@ X = lambda fx: (fx - 0.5) * 1.049 * H
 Y = lambda fy: (fy - 0.45) * 1.131 * H
 Z = lambda fz: fz * H
 
-s = Spec("Kitsune", units_tall=H, height_studs=6.5, tile=2.0, note="Nine-tailed shrine fox, measured from the turnaround sheet.",
+s = Spec("HeroCreature", units_tall=H, height_studs=6.5, tile=2.0, note="Many-tailed fox, measured from a turnaround sheet.",
          colors={"fur": [0.95, 0.95, 0.93], "shade": [0.85, 0.85, 0.84], "red": [0.78, 0.13, 0.16],
                  "dark": [0.5, 0.08, 0.11], "black": [0.1, 0.1, 0.1], "iris": [0.25, 0.12, 0.08],
                  "white": [1.0, 1.0, 0.97], "paper": [0.98, 0.95, 0.86]})

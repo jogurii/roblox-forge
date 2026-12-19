@@ -5,7 +5,7 @@ Views come from `sheet-split --names front left back ...`, which keeps one scale
 "left" is the view where the subject faces image-left, as in Hunyuan's own examples.
 
 Usage:
-    python forge_cli.py views-to-3d sheets/fox_views/ assets/fox/ --name Kitsune
+    python forge_cli.py views-to-3d sheets/creature_views/ assets/creature/ --name Creature
 Self-check: the report lists the views used and the face count; `<name>_input_<view>.png` shows each cut-out
 the model saw (a background left in, or a body part cut away, shows up there first).
 """

@@ -16,7 +16,7 @@ layout, background, button feel or sound choice, however small. Learned on a rea
    option is drawn with the family's real build, look and timing; only the asked detail differs. The owner
    still picks; the board just never leaves them without your opinion.
 3. **Split into layers, then mix.** Never one big combined option. One question per layer (A. how the
-   creature peeks, B. Shop scene, C. Yard scene...). A live "Your mix so far" row at the top redraws every
+   creature peeks, B. Shop scene, C. Base scene...). A live "Your mix so far" row at the top redraws every
    menu with all current picks, and each card is drawn with the other picks applied. If the owner asks for
    their own mix (e.g. "fence behind: fence - coins - creatures - grass"), add it as a new card and show it
    before building.
