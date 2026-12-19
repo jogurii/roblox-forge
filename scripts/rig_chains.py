@@ -14,6 +14,9 @@ to top. fan makes N copies rotated across `spread` degrees around fan_axis at th
 _L/_R copies across X. radius (fraction of the bounding-box diagonal, default 0.06) limits which vertices a
 chain may move, so a tail does not drag the body with it. Each bone swings on `axis` with amplitude growing toward the tip and a phase lag per
 bone, so the motion travels down the chain; copies are offset so nine tails never move in lockstep.
+Before any bone is made, every chain copy must run along real geometry (70% of points within its radius of
+the surface), otherwise nothing is written and the report names the chain: nine tail chains on a model with no
+tails are refused. --force skips that check for parts that are real but thinner than the radius.
 Writes <name>.fbx and sway.png (three frames of the loop). Self-check: sway.png shows the chains in three
 different positions with no torn or stretched faces. Vertices automatic (heat) weights miss get a smooth
 blend of their three nearest bones; when heat weighting fails on most of the mesh, every vertex is blended
@@ -33,7 +36,7 @@ import ai_local_bridge
 
 
 def add_chains(mesh: str, chains_json: str, out_dir: str, name: str = "ChainRig", render: int = 420,
-               timeout: float = 900.0) -> Dict[str, Any]:
+               force: bool = False, timeout: float = 900.0) -> Dict[str, Any]:
     src, spec = Path(mesh).resolve(), Path(chains_json).resolve()
     for p in (src, spec):
         if not p.is_file():
@@ -50,7 +53,7 @@ def add_chains(mesh: str, chains_json: str, out_dir: str, name: str = "ChainRig"
     if not runner:
         return {"ok": False, "error": "no headless Blender or bpy found; run forge_cli.py doctor"}
     script = str(HERE / "rig_chains_bpy.py")
-    args = [str(src), str(spec), str(out), name, str(render)]
+    args = [str(src), str(spec), str(out), name, str(render)] + (["--force"] if force else [])
     cmd = ([runner["executable"], "--background", "--python", script, "--"] if runner["kind"] == "blender_cli"
            else [runner["executable"], script]) + args
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=str(out))
@@ -58,6 +61,12 @@ def add_chains(mesh: str, chains_json: str, out_dir: str, name: str = "ChainRig"
     if not line:
         return {"ok": False, "returncode": proc.returncode, "error": (proc.stderr or proc.stdout)[-800:]}
     report = json.loads(line[len("RIG_CHAINS_JSON "):])
+    if report.get("refused"):
+        names = ", ".join(c["chain"] for c in report["missing"])
+        return {"ok": False, "coverage": report["coverage"],
+                "error": (f"no geometry along {names}: the model has no part there. Recount the parts on the approved "
+                          "sheet (body plan) and fix from/to, or drop the chain. --force only if the part is real "
+                          "but thin, e.g. a whisker.")}
     stills = [Path(p) for p in report.pop("stills", [])]
     if stills and all(p.is_file() for p in stills):
         from PIL import Image

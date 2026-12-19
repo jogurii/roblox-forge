@@ -239,6 +239,7 @@ def main(argv: list[str] | None = None) -> int:
     p_rc.add_argument("output_dir")
     p_rc.add_argument("--name", default="ChainRig")
     p_rc.add_argument("--render", type=int, default=420, help="sway preview size per frame in px, 0 = skip")
+    p_rc.add_argument("--force", action="store_true", help="skip the check that every chain runs along real geometry")
 
     p_autorig = sub.add_parser("rig-mesh", help="Auto-rig any .glb/.obj/.fbx mesh using Mixed Tier 2 (UniRig) or Tier 1 Blender auto-fitter")
     p_autorig.add_argument("mesh")
@@ -477,7 +478,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "rig-chains":
         import rig_chains
         print(json.dumps(rig_chains.add_chains(args.mesh, args.chains_json, args.output_dir, name=args.name,
-                                               render=args.render), indent=2))
+                                               render=args.render, force=args.force), indent=2))
     elif args.cmd == "rig-mesh":
         res = ai_local_bridge.auto_rig_mesh(
             args.mesh,

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import bpy  # must come first: the bpy wheel only exposes bmesh and mathutils after it loads
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mesh_clean_bpy import render
@@ -67,12 +68,38 @@ def chain_copies(spec, mn, mx):
     return copies
 
 
+def geometry_check(meshes, chains_spec, mn, mx):
+    """Each chain copy must run along real geometry: a tail chain where the model has no tail is refused."""
+    verts, polys = [], []
+    for m in meshes:
+        base = len(verts)
+        verts += [m.matrix_world @ v.co for v in m.data.vertices]
+        polys += [[base + i for i in p.vertices] for p in m.data.polygons]
+    bvh = BVHTree.FromPolygons(verts, polys)
+    diag = (mx - mn).length
+    results = []
+    for c in chains_spec:
+        reach = float(c.get("radius", 0.06)) * diag
+        for suf, s, e in chain_copies(c, mn, mx):
+            pts = [s.lerp(e, k / 8) for k in range(9)]
+            hits = [bvh.find_nearest(p)[0] for p in pts]
+            near = sum(1 for p, h in zip(pts, hits) if h is not None and (h - p).length <= reach)
+            results.append({"chain": f"{c['name']}{suf}", "covered": round(near / len(pts), 2)})
+    return results
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     src, spec_path, out_dir, name, render_px = Path(argv[0]), Path(argv[1]), Path(argv[2]), argv[3], int(argv[4])
+    force = len(argv) > 5 and argv[5] == "--force"
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     meshes, arm = load(src)
     mn, mx = world_bbox(meshes)
+    coverage = geometry_check(meshes, spec["chains"], mn, mx)
+    missing = [c for c in coverage if c["covered"] < 0.7]
+    if missing and not force:
+        print("RIG_CHAINS_JSON " + json.dumps({"refused": True, "coverage": coverage, "missing": missing}))
+        return
     scene = bpy.context.scene
     scene.render.fps = int(spec.get("fps", 30))
     created_root = False
@@ -219,7 +246,8 @@ def main():
         "fbx": str(fbx), "bones_total": len(arm.data.bones), "chain_bones": sum(len(c["bones"]) for c in chains),
         "chains": [c["bones"][0].rsplit("_", 1)[0] for c in chains], "created_root": created_root,
         "heat_weighted_share": round(weighted / max(total, 1), 3), "distance_weighted_vertices": filled,
-        "frames": [f0, f1], "fps": scene.render.fps, "stills": stills}))
+        "frames": [f0, f1], "fps": scene.render.fps, "stills": stills, "coverage": coverage,
+        "forced_missing": missing if force else []}))
 
 
 main()

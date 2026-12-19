@@ -156,6 +156,10 @@ through `mesh-clean` before rigging: merge by distance, drop loose junk, symmetr
 dissolve degenerates, recolour to N flat colours on one palette texture (one MeshPart), smooth by angle.
 Check its `compare.png` and palette against the sheet; use `--symmetry none` for asymmetric models
 (one-sided hair, a weapon in one hand), since mirroring copies one half over the other.
+Run it stage by stage with the prompt pack in
+[references/model_pipeline_prompts.md](references/model_pipeline_prompts.md): the body plan counted from the
+approved sheet decides the rig preset, every chain and every variant, and a prompt that contradicts it (nine
+tails on a model without tails) stops for the owner instead of being built.
 The full chain: `sheet-split` (views for multi-image generators) → image-to-3D → `mesh-clean` → `rig-mesh`
 (body) → `rig-chains` for parts with a free end (tails, tentacles, ears, wings, hair; not a neck that carries
 a head) → `mesh-variant` for mutations. Variants only swap the palette PNG, so every Golden/Shadow/Bloom
@@ -264,6 +268,7 @@ proven.
 | [lead_designer_checkpoints.md](references/lead_designer_checkpoints.md) | Official 5-checkpoint Lead Designer & Retention gates (A–E: Market, Pre-Mortem, Python Economy Sim, Milestone Playtest, Pre-Launch LiveOps) |
 | [cli_commands.md](references/cli_commands.md) | Every CLI command and argument |
 | [asset_sourcing.md](references/asset_sourcing.md) | Reuse vs Studio generation vs local AI vs code |
+| [model_pipeline_prompts.md](references/model_pipeline_prompts.md) | Stage prompts concept to animated model, body plan format, rules that block parts the model lacks |
 | [concept_sheet_prompts.md](references/concept_sheet_prompts.md) | Concept takes and turnaround sheet prompts before image-to-3D, sheet check |
 | [brick_creatures.md](references/brick_creatures.md) | Brick-built creatures: spec format, render, Parts builder |
 | [skill_orchestration.md](references/skill_orchestration.md) | Which skill or tool owns each step |

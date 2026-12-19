@@ -16,7 +16,9 @@ backs, merged legs and lost tails come from. A turnaround sheet gives it every s
 5. **Split the views** with `forge_cli.py sheet-split sheet.png views/ --names front side back three_quarter`
    (check `boxes.png`) when the generator accepts several views (multi-image or multiview input); otherwise
    give it the 3/4 view. Keep the full sheet in the project as the reference.
-6. `image-to-3d` → `mesh-clean` → `rig-mesh`, with a lineup render after each step.
+6. Write the body plan from the approved sheet, then `image-to-3d` → `mesh-clean` → `rig-mesh`, with a
+   lineup render after each step. The stage prompts and the body plan format are in
+   [model_pipeline_prompts.md](model_pipeline_prompts.md).
 
 ## Turnaround prompt template
 
@@ -24,13 +26,13 @@ Fill the `<...>` parts. Keep the style block word for word across every member o
 the subject block, so ten pets still read as one set.
 
 ```text
-Character turnaround sheet of <subject: "a legendary nine-tailed fox spirit">, for a 3D game model.
-Subject: <body shape, proportions, signature detail: "slim fox body, nine long tails fanned out behind,
-red ear tips and tail tips, small gold bell on a red collar">.
+Character turnaround sheet of <subject, e.g. "a forest guardian deer">, for a 3D game model.
+Subject: <body shape, proportions, signature detail, describing only parts the picked concept has>.
 Views: front, left side, back, and 3/4 front, all orthographic, same scale, standing on one shared ground
 line, evenly spaced with clear gaps between views.
-Pose: neutral <"standing square on four legs" | "A-pose, arms 45 degrees down">, <"tails spread so none
-overlaps the body">, mouth closed, eyes open.
+Pose: neutral <"A-pose, arms 45 degrees down" for bipeds | "standing square" for four legs | "body laid out
+straight" for serpents>, <only if it has tails, wings or tentacles: "spread so none overlaps the body">,
+mouth closed, eyes open.
 Style: <style block, e.g. "low-poly faceted look, large flat colour areas, no texture detail, chunky
 readable shapes, toy-like proportions">.
 Palette: <"white #f2efe9, light grey #c9c6c2, deep red #8e1b2c, bright red #d23a48, gold #e8b33a">.
