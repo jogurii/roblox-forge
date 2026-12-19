@@ -53,6 +53,7 @@ def main():
     src, views_dir, out_dir, name = Path(argv[0]), Path(argv[1]), Path(argv[2]), argv[3]
     iters = int(argv[argv.index("--iters") + 1]) if "--iters" in argv else 2
     strength = float(argv[argv.index("--strength") + 1]) if "--strength" in argv else 1.0
+    only = set(argv[argv.index("--views") + 1].split(",")) if "--views" in argv else None
     out_dir.mkdir(parents=True, exist_ok=True)
     obj = import_mesh(src)
     me = obj.data
@@ -65,7 +66,8 @@ def main():
     history = []
     for it in range(iters + 1):
         rep = {}
-        cams = [c for c in view_colors(obj, views_dir, rep, return_cams=True) if c[0] != "side_mirrored"]
+        cams = [c for c in view_colors(obj, views_dir, rep, return_cams=True)
+                if c[0] != "side_mirrored" and (only is None or c[0] in only)]
         co = np.array([v.co[:] for v in me.vertices])
         front = next((c for c in cams if c[0] == "front"), cams[0])
         fx0, fy0, fx1, fy1 = front[1]["box"]

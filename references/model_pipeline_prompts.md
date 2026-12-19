@@ -61,7 +61,9 @@ Claude: `sheet-split --names front left back three_quarter` (check `boxes.png`),
 (`--views-dir` with the split views when the generator gave shape only, as local Hunyuan3D-2mini/2mv do),
 `--symmetry none` when the body plan says `asymmetric`. Then `ai-paint` on that mesh with the front view and
 the palette, `mesh-fit` with the same views folder (image-to-3D guesses proportions; this pulls them onto the
-drawing), and `mesh-paint` for tail and ear tips, ropes or straps, and any charm or badge (AI paint fades
+drawing; `--views front,back` if the body comes out long and flat), `mesh-reshape` for parts inside the outline
+(read the sheet and the `--grid` render on the same grid; a cartoon head often needs 1.2 to 1.3 times the width)
+and to lower triangles for the sheet's facet size, and `mesh-paint` for tail and ear tips, ropes or straps, and any charm or badge (AI paint fades
 the back and invents lettering). Shows the sheet next to the model in front, side and back views rendered
 with light and flat shading: an unlit render looks like a sticker and hides how close the model is.
 

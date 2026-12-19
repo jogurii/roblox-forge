@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 
 
 def fit(mesh: str, views_dir: str, out_dir: str, name: str = "Fitted", iters: int = 2, strength: float = 1.0,
-        timeout: float = 1800.0) -> Dict[str, Any]:
+        views: str = None, timeout: float = 1800.0) -> Dict[str, Any]:
     src, vd = Path(mesh).resolve(), Path(views_dir).resolve()
     if not src.is_file():
         return {"ok": False, "error": f"mesh not found: {src}"}
@@ -39,6 +39,8 @@ def fit(mesh: str, views_dir: str, out_dir: str, name: str = "Fitted", iters: in
         return {"ok": False, "error": "no headless Blender or bpy found; run forge_cli.py doctor"}
     script = str(HERE / "mesh_fit_bpy.py")
     args = [str(src), str(vd), str(out), name, "--iters", str(iters), "--strength", str(strength)]
+    if views:
+        args += ["--views", views]
     cmd = ([runner["executable"], "--background", "--python", script, "--"] if runner["kind"] == "blender_cli"
            else [runner["executable"], script]) + args
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=str(out))
@@ -62,5 +64,6 @@ if __name__ == "__main__":
     ap.add_argument("mesh"); ap.add_argument("views_dir"); ap.add_argument("output_dir")
     ap.add_argument("--name", default="Fitted"); ap.add_argument("--iters", type=int, default=2)
     ap.add_argument("--strength", type=float, default=1.0)
+    ap.add_argument("--views", help="comma list from front,back,side; default all")
     a = ap.parse_args()
-    print(json.dumps(fit(a.mesh, a.views_dir, a.output_dir, a.name, a.iters, a.strength), indent=2))
+    print(json.dumps(fit(a.mesh, a.views_dir, a.output_dir, a.name, a.iters, a.strength, a.views), indent=2))

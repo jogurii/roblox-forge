@@ -206,6 +206,12 @@ def main(argv: list[str] | None = None) -> int:
     p_3d.add_argument("--backend", choices=["auto", "triposr", "hunyuan3d", "zerogpu"], default="auto")
     p_3d.add_argument("--mode", choices=["auto", "tier1", "tier2"], default="auto")
 
+    p_mr = sub.add_parser("mesh-reshape", help="Scale parts (head, muzzle) by box regions and lower triangles with a texture rebake")
+    p_mr.add_argument("mesh")
+    p_mr.add_argument("spec", help="JSON: regions[] {center, half, scale, pivot, core}, tris, symmetric")
+    p_mr.add_argument("output_dir")
+    p_mr.add_argument("--name", default="Reshaped")
+
     p_mf = sub.add_parser("mesh-fit", help="Pull a generated mesh's proportions onto the turnaround views (front/side/back outlines)")
     p_mf.add_argument("mesh")
     p_mf.add_argument("views_dir", help="folder from sheet-split with view_front/left/back.png")
@@ -213,6 +219,7 @@ def main(argv: list[str] | None = None) -> int:
     p_mf.add_argument("--name", default="Fitted")
     p_mf.add_argument("--iters", type=int, default=2)
     p_mf.add_argument("--strength", type=float, default=1.0, help="0..1, how far each pass moves toward the sheet")
+    p_mf.add_argument("--views", help="comma list from front,back,side (default all); leave side out when it stretches the body")
 
     p_ap = sub.add_parser("ai-paint", help="Local Hunyuan3D-2 Paint: texture an existing mesh from one reference image, snapped to a palette (8 GB OK)")
     p_ap.add_argument("mesh")
@@ -498,10 +505,13 @@ def main(argv: list[str] | None = None) -> int:
             backend=args.backend,
         )
         print(json.dumps(res, indent=2))
+    elif args.cmd == "mesh-reshape":
+        import mesh_reshape
+        print(json.dumps(mesh_reshape.reshape(args.mesh, args.spec, args.output_dir, name=args.name), indent=2))
     elif args.cmd == "mesh-fit":
         import mesh_fit
         print(json.dumps(mesh_fit.fit(args.mesh, args.views_dir, args.output_dir, name=args.name,
-                                      iters=args.iters, strength=args.strength), indent=2))
+                                      iters=args.iters, strength=args.strength, views=args.views), indent=2))
     elif args.cmd == "ai-paint":
         import ai_paint
         print(json.dumps(ai_paint.ai_paint(args.mesh, args.image, args.output_dir, name=args.name,
