@@ -33,6 +33,7 @@ def parse_args():
     p.add_argument("--min-island", type=int, default=12, help="drop disconnected pieces with fewer faces than this")
     p.add_argument("--smooth-angle", type=float, default=30.0)
     p.add_argument("--despeckle", type=int, default=2)
+    p.add_argument("--texture-size", type=int, default=1024, help="with --views-dir: bake colours into a texture this size (0 = one colour per face)")
     p.add_argument("--palette", default=None, help="comma-separated hex colours to snap every face to, instead of k-means")
     p.add_argument("--render", type=int, default=640, help="before/after render size in px, 0 = skip")
     p.add_argument("--views-dir", default=None, help="folder with view_front/view_side/view_back PNGs (sheet-split output) to take colours from")
@@ -172,14 +173,20 @@ def load_view(path: Path):
     bins = (border * 16).astype(int)
     keys, counts = np.unique(bins, axis=0, return_counts=True)
     bg = border[(bins == keys[counts.argmax()]).all(axis=1)].mean(axis=0)
-    mask = np.abs(px - bg).max(axis=2) > 0.11
+    # background = bg-coloured pixels connected to the border, so a white body on a light grey sheet stays in
+    from scipy import ndimage
+    near = np.abs(px - bg).max(axis=2) < 0.055
+    lab, _ = ndimage.label(near)
+    edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
+    mask = ndimage.binary_fill_holes(~np.isin(lab, edge[edge > 0]))
+    mask = ndimage.binary_opening(mask, iterations=1)
     ys, xs = np.where(mask)
     if len(xs) == 0:
         return None
     return {"px": px, "mask": mask, "box": (xs.min(), ys.min(), xs.max(), ys.max()), "name": path.stem}
 
 
-def view_colors(obj, views_dir: Path, report: dict):
+def view_colors(obj, views_dir: Path, report: dict, return_cams: bool = False):
     """Colour per face projected from orthographic turnaround views; faces no view can see are filled from neighbours."""
     found = {}
     for key, aliases in VIEW_NAMES.items():
@@ -208,6 +215,12 @@ def view_colors(obj, views_dir: Path, report: dict):
             ix = x0 + (uu - umin) / max(umax - umin, 1e-9) * bw
             iy = y0 + (mx[2] - p[2]) / max(mx[2] - mn[2], 1e-9) * bh
             return int(round(cx + (ix - cx) * sx + ox * bw)), int(round(cy + (iy - cy) * sy + oy * bh))
+
+        def vec(P):
+            ix = x0 + (P[:, u_axis] * u_sign - umin) / max(umax - umin, 1e-9) * bw
+            iy = y0 + (mx[2] - P[:, 2]) / max(mx[2] - mn[2], 1e-9) * bh
+            return (np.rint(cx + (ix - cx) * sx + ox * bw).astype(int), np.rint(cy + (iy - cy) * sy + oy * bh).astype(int))
+        to_px.vec = vec
         return to_px
 
     def aligned(view, u_axis, u_sign):
@@ -267,9 +280,13 @@ def view_colors(obj, views_dir: Path, report: dict):
         b_map, ib, _ = aligned(sv, 1, 1)
         near_map = a_map if ia >= ib else b_map
         cams.append(("side", sv, Vector((-1, 0, 0)) if ia >= ib else Vector((1, 0, 0)), near_map, max(ia, ib)))
-        cams.append(("side_mirrored", sv, Vector((1, 0, 0)) if ia >= ib else Vector((-1, 0, 0)),
-                     lambda p, f=near_map: f(Vector((-p[0], p[1], p[2]))), max(ia, ib)))
+        def mirrored(p, f=near_map):
+            return f(Vector((-p[0], p[1], p[2])))
+        mirrored.vec = lambda P, f=near_map: f.vec(P * np.array([-1.0, 1.0, 1.0]))
+        cams.append(("side_mirrored", sv, Vector((1, 0, 0)) if ia >= ib else Vector((-1, 0, 0)), mirrored, max(ia, ib)))
     report["view_fit"] = {c[0]: round(c[4], 2) for c in cams if c[0] != "side_mirrored"}
+    if return_cams:
+        return cams
 
     bvh = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
     diag = float(np.linalg.norm(mx - mn))
@@ -312,6 +329,211 @@ def view_colors(obj, views_dir: Path, report: dict):
                 cols[i] = np.median(np.array(got), axis=0)
     report["faces_coloured_from_neighbours"] = missing
     return np.array([c if c is not None else np.array([0.7, 0.7, 0.7]) for c in cols])
+
+
+def silhouette_warp(me, view, vec, factor: int = 4, iters: int = 160, sigma: float = 3.0):
+    """Elastic 2D match of the mesh outline (as this view projects it) onto the drawn outline. Generated meshes
+    never match the drawing exactly: a wider tail fan or a smaller head shifts every marking unless the lookup
+    follows the outline. Returns (lookup(ix, iy) -> warped full-res pixel coords, fit before, fit after)."""
+    from scipy import ndimage
+    h, w = view["mask"].shape
+    H, W = h // factor, w // factor
+    co = np.array([v.co[:] for v in me.vertices])
+    ix, iy = vec(co)
+    P = np.stack([ix / factor, iy / factor], 1)
+    M = np.zeros((H, W), bool)
+    gy, gx = np.mgrid[0:H, 0:W]
+    me.calc_loop_triangles()
+    for lt in me.loop_triangles:
+        a_, b_, c_ = P[list(lt.vertices)]
+        lo = np.floor(np.minimum(np.minimum(a_, b_), c_)).astype(int)
+        hi = np.ceil(np.maximum(np.maximum(a_, b_), c_)).astype(int)
+        lo = np.clip(lo, 0, [W - 1, H - 1]); hi = np.clip(hi, 0, [W - 1, H - 1])
+        X, Y = gx[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1], gy[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1]
+        d = (b_[1] - c_[1]) * (a_[0] - c_[0]) + (c_[0] - b_[0]) * (a_[1] - c_[1])
+        if abs(d) < 1e-9:
+            continue
+        l1 = ((b_[1] - c_[1]) * (X - c_[0]) + (c_[0] - b_[0]) * (Y - c_[1])) / d
+        l2 = ((c_[1] - a_[1]) * (X - c_[0]) + (a_[0] - c_[0]) * (Y - c_[1])) / d
+        M[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1] |= (l1 >= -0.1) & (l2 >= -0.1) & (1 - l1 - l2 >= -0.1)
+    S = view["mask"][::factor, ::factor][:H, :W]
+
+    def sdf(m):
+        return np.clip(ndimage.distance_transform_edt(~m) - ndimage.distance_transform_edt(m), -12, 12).astype(np.float64)
+    F, Mv = sdf(M), sdf(S)
+    gFy, gFx = np.gradient(F)
+    gMy, gMx = np.gradient(Mv)
+    uy = np.zeros((H, W)); ux = np.zeros((H, W))
+
+    def fit(uy_, ux_):
+        Sw = ndimage.map_coordinates(S.astype(float), [gy + uy_, gx + ux_], order=1, mode="nearest") > 0.5
+        return float((Sw & M).sum() / max((Sw | M).sum(), 1))
+    before = fit(uy, ux)
+    lim = 0.2 * max(H, W)
+    for _ in range(iters):
+        cy, cx = gy + uy, gx + ux
+        Sw = ndimage.map_coordinates(Mv, [cy, cx], order=1, mode="nearest")
+        gy_ = 0.5 * (gFy + ndimage.map_coordinates(gMy, [cy, cx], order=1, mode="nearest"))
+        gx_ = 0.5 * (gFx + ndimage.map_coordinates(gMx, [cy, cx], order=1, mode="nearest"))
+        diff = F - Sw
+        den = gx_ ** 2 + gy_ ** 2 + diff ** 2 + 1e-6
+        uy = ndimage.gaussian_filter(np.clip(uy + diff * gy_ / den, -lim, lim), sigma)
+        ux = ndimage.gaussian_filter(np.clip(ux + diff * gx_ / den, -lim, lim), sigma)
+    after = fit(uy, ux)
+
+    def lookup(ix_, iy_):
+        q = [np.clip(iy_ / factor, 0, H - 1), np.clip(ix_ / factor, 0, W - 1)]
+        dy = ndimage.map_coordinates(uy, q, order=1, mode="nearest") * factor
+        dx = ndimage.map_coordinates(ux, q, order=1, mode="nearest") * factor
+        return np.rint(ix_ + dx).astype(int), np.rint(iy_ + dy).astype(int)
+    return lookup, before, after
+
+
+def bake_from_views(obj, cams, size: int, palette, ncolors: int, symmetry: str, despeckle: int, report: dict):
+    """Texture instead of one colour per face: every texel takes its colour from the view that sees its face
+    best, so eyes and markings stay as sharp as the drawing whatever the triangle count."""
+    me = obj.data
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    for uvl in list(me.uv_layers):
+        me.uv_layers.remove(uvl)
+    me.uv_layers.new(name="UVMap")
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=4.0 / size, area_weight=0.0)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    me = obj.data
+    uvd = me.uv_layers.active.data
+    co = np.array([v.co[:] for v in me.vertices])
+    diag = float(np.linalg.norm(co.max(0) - co.min(0)))
+    bvh = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
+    nf = len(me.polygons)
+
+    mirror_of = np.arange(nf)
+    if symmetry != "none":
+        kd = kdtree.KDTree(nf)
+        for p in me.polygons:
+            kd.insert(p.center, p.index)
+        kd.balance()
+        keep_pos = symmetry == "x+"
+        for p in me.polygons:
+            if (p.center.x < 0) == keep_pos:
+                mirror_of[p.index] = kd.find(Vector((-p.center.x, p.center.y, p.center.z)))[1]
+
+    score = np.full((nf, len(cams)), -1.0)
+    for p in me.polygons:
+        n = p.normal
+        probes = [p.center] + [p.center.lerp(me.vertices[i].co, 0.7) for i in p.vertices]
+        for ci, cam in enumerate(cams):
+            d = cam[2]
+            nd = n.dot(d)
+            if nd < 0.1:
+                continue
+            free = sum(1 for q in probes if bvh.ray_cast(q + n * diag * 0.002, d, diag * 2)[0] is None)
+            if free * 2 >= len(probes):
+                # side views of fanned parts (tails, wings) rarely match the generated shape, so front and back
+                # win unless the face really points sideways
+                score[p.index, ci] = nd * (0.6 if cam[0].startswith("side") else 1.0)
+    rank = np.argsort(-score, axis=1)
+
+    warps, fits = {}, {}
+    for cam in cams:
+        if cam[0] == "side_mirrored":
+            continue
+        warps[cam[0]], b0, b1 = silhouette_warp(me, cam[1], cam[3].vec)
+        fits[cam[0]] = [round(b0, 2), round(b1, 2)]
+    warps["side_mirrored"] = warps.get("side")
+    report["outline_fit_before_after_warp"] = fits
+
+    tex_idx, pos, fidx = [], [], []
+    gy, gx = np.mgrid[0:size, 0:size]
+    for p in me.polygons:
+        li = list(p.loop_indices)
+        uv = np.array([uvd[i].uv[:] for i in li]) * size - 0.5
+        wp = np.array([me.vertices[me.loops[i].vertex_index].co[:] for i in li])
+        lo = np.floor(uv.min(0)).astype(int).clip(0, size - 1)
+        hi = np.ceil(uv.max(0)).astype(int).clip(0, size - 1)
+        X, Y = gx[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1].ravel(), gy[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1].ravel()
+        a_, b_, c_ = uv
+        den = (b_[1] - c_[1]) * (a_[0] - c_[0]) + (c_[0] - b_[0]) * (a_[1] - c_[1])
+        if abs(den) < 1e-12:
+            continue
+        l1 = ((b_[1] - c_[1]) * (X - c_[0]) + (c_[0] - b_[0]) * (Y - c_[1])) / den
+        l2 = ((c_[1] - a_[1]) * (X - c_[0]) + (a_[0] - c_[0]) * (Y - c_[1])) / den
+        l3 = 1 - l1 - l2
+        ins = (l1 >= -0.02) & (l2 >= -0.02) & (l3 >= -0.02)
+        if not ins.any():
+            continue
+        w = np.stack([l1[ins], l2[ins], l3[ins]], 1).clip(0, 1)
+        w /= w.sum(1, keepdims=True)
+        tex_idx.append(Y[ins] * size + X[ins])
+        pos.append(w @ wp)
+        fidx.append(np.full(int(ins.sum()), p.index))
+    tex_idx, pos, fidx = np.concatenate(tex_idx), np.concatenate(pos), np.concatenate(fidx)
+
+    other = mirror_of[fidx] != fidx
+    pos = np.where(other[:, None], pos * np.array([-1.0, 1.0, 1.0]), pos)
+    sfid = mirror_of[fidx]
+    colour = np.full((len(pos), 3), np.nan)
+    for r_ in range(len(cams)):
+        todo = np.isnan(colour[:, 0])
+        if not todo.any():
+            break
+        ci_all = rank[sfid, r_]
+        ok_score = score[sfid, ci_all] > 0
+        for ci, cam in enumerate(cams):
+            sel = np.where(todo & ok_score & (ci_all == ci))[0]
+            if not len(sel):
+                continue
+            view = cam[1]
+            h, w_ = view["mask"].shape
+            ix, iy = cam[3].vec(pos[sel])
+            if warps.get(cam[0]) is not None:
+                ix, iy = warps[cam[0]](ix, iy)
+            inb = (ix >= 0) & (ix < w_) & (iy >= 0) & (iy < h)
+            sel, ix, iy = sel[inb], ix[inb], iy[inb]
+            hit = view["mask"][iy, ix]
+            colour[sel[hit]] = view["px"][iy[hit], ix[hit]]
+    found = ~np.isnan(colour[:, 0])
+    report["texels_from_views"] = round(float(found.mean()), 3)
+
+    if palette:
+        pal, lab_f = snap_to_palette(colour[found], palette)
+    else:
+        pick = colour[found][:: max(1, found.sum() // 40000)]
+        pal, _ = kmeans(pick, ncolors)
+        d = ((colour[found][:, None, :] - pal[None]) ** 2).sum(-1)
+        lab_f = d.argmin(1)
+    lab = np.full(size * size, -1)
+    lab[tex_idx[found]] = lab_f
+    lab = lab.reshape(size, size)
+    covered = np.zeros(size * size, bool)
+    covered[tex_idx] = True
+    covered = covered.reshape(size, size)
+
+    def neighbours(L):
+        P = np.pad(L, 1, constant_values=-1)
+        return np.stack([P[1 + dy:1 + dy + size, 1 + dx:1 + dx + size] for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+                         if dy or dx])
+    k = len(pal)
+    for _ in range(despeckle):
+        nb = neighbours(lab)
+        counts = np.stack([(nb == j).sum(0) for j in range(k)])
+        best = counts.argmax(0)
+        flip = (lab >= 0) & (counts.max(0) >= 5) & (best != lab)
+        lab = np.where(flip, best, lab)
+    for _ in range(size // 32):
+        empty = lab < 0
+        if not empty.any():
+            break
+        nb = neighbours(lab)
+        counts = np.stack([(nb == j).sum(0) for j in range(k)])
+        fill = empty & (counts.max(0) > 0)
+        lab = np.where(fill, counts.argmax(0), lab)
+    lab = np.where(lab < 0, 0, lab)
+    report["texture_holes_filled"] = round(float((covered & ~np.isin(np.arange(size * size), tex_idx[found]).reshape(size, size)).mean()), 4)
+    return pal, lab
 
 
 def to_linear(c):
@@ -477,91 +699,138 @@ def main():
     bm.free()
     me = obj.data
 
-    if a.views_dir:
-        cols = view_colors(obj, Path(a.views_dir), report)
-        report["colour_source"] = "views"
+    baked = bool(a.views_dir and a.texture_size > 0)
+    if baked:
+        cams = view_colors(obj, Path(a.views_dir), report, return_cams=True)
+        report["colour_source"] = "views (baked texture)"
+        hexes = [h.strip() for h in a.palette.split(",") if h.strip()] if a.palette else None
+        pal, lab = bake_from_views(obj, cams, a.texture_size, hexes, a.colors, a.symmetry, a.despeckle, report)
+        me = obj.data
+        if hexes:
+            report["palette_source"] = "given"
+        n = len(pal)
+        tex_img = bpy.data.images.new(f"{a.name}_texture", width=a.texture_size, height=a.texture_size, alpha=False)
+        px = np.ones((a.texture_size, a.texture_size, 4), dtype=np.float32)
+        px[..., :3] = pal[lab]
+        tex_img.pixels.foreach_set(px.ravel())
+        tex_img.update()
+        tex_png = out / f"{a.name}_texture.png"
+        tex_img.filepath_raw = str(tex_png)
+        tex_img.file_format = "PNG"
+        tex_img.save()
+        cell = 8
+        strip = bpy.data.images.new(f"{a.name}_palette", width=n * cell, height=cell, alpha=False)
+        spx = np.ones((cell, n * cell, 4), dtype=np.float32)
+        for j, c in enumerate(pal):
+            spx[:, j * cell:(j + 1) * cell, :3] = c
+        strip.pixels.foreach_set(spx.ravel())
+        strip.update()
+        pal_png = out / f"{a.name}_palette.png"
+        strip.filepath_raw = str(pal_png)
+        strip.file_format = "PNG"
+        strip.save()
+        lab = lab.ravel()
+        report["texture_png"] = str(tex_png)
+        for nm in [ca.name for ca in me.color_attributes]:
+            me.color_attributes.remove(me.color_attributes[nm])
+        mat = bpy.data.materials.new(f"{a.name}_mat")
+        mat.use_nodes = True
+        bsdf = next(nd for nd in mat.node_tree.nodes if nd.type == "BSDF_PRINCIPLED")
+        tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
+        tex.image = tex_img
+        tex.interpolation = "Closest"
+        mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+        bsdf.inputs["Roughness"].default_value = 0.8
+        me.materials.clear()
+        me.materials.append(mat)
+        for p in me.polygons:
+            p.material_index = 0
     else:
-        cols = []
+        if a.views_dir:
+            cols = view_colors(obj, Path(a.views_dir), report)
+            report["colour_source"] = "views"
+        else:
+            cols = []
+            for p in me.polygons:
+                vs = [me.vertices[i].co for i in p.vertices]
+                c = p.center
+                pts = [c] + [c.lerp(v, 0.6) for v in vs]
+                s = np.array([sample(q) for q in pts], dtype=np.float64)
+                cols.append(np.median(s, axis=0))
+            cols = np.array(cols)
+        if a.palette:
+            pal, lab = snap_to_palette(cols, [h.strip() for h in a.palette.split(",") if h.strip()])
+            report["palette_source"] = "given"
+        else:
+            pal, lab = kmeans(cols, a.colors)
+
+        nbr = [set() for _ in me.polygons]
+        edge_faces = {}
         for p in me.polygons:
-            vs = [me.vertices[i].co for i in p.vertices]
-            c = p.center
-            pts = [c] + [c.lerp(v, 0.6) for v in vs]
-            s = np.array([sample(q) for q in pts], dtype=np.float64)
-            cols.append(np.median(s, axis=0))
-        cols = np.array(cols)
-    if a.palette:
-        pal, lab = snap_to_palette(cols, [h.strip() for h in a.palette.split(",") if h.strip()])
-        report["palette_source"] = "given"
-    else:
-        pal, lab = kmeans(cols, a.colors)
+            for ek in p.edge_keys:
+                edge_faces.setdefault(ek, []).append(p.index)
+        for fs in edge_faces.values():
+            for i in fs:
+                nbr[i].update(j for j in fs if j != i)
+        for _ in range(a.despeckle):
+            new = lab.copy()
+            for i, ns in enumerate(nbr):
+                if ns and all(lab[j] != lab[i] for j in ns):
+                    new[i] = np.bincount([lab[j] for j in ns]).argmax()
+            lab = new
 
-    nbr = [set() for _ in me.polygons]
-    edge_faces = {}
-    for p in me.polygons:
-        for ek in p.edge_keys:
-            edge_faces.setdefault(ek, []).append(p.index)
-    for fs in edge_faces.values():
-        for i in fs:
-            nbr[i].update(j for j in fs if j != i)
-    for _ in range(a.despeckle):
-        new = lab.copy()
-        for i, ns in enumerate(nbr):
-            if ns and all(lab[j] != lab[i] for j in ns):
-                new[i] = np.bincount([lab[j] for j in ns]).argmax()
-        lab = new
+        if a.symmetry != "none":
+            kd = kdtree.KDTree(len(me.polygons))
+            for p in me.polygons:
+                kd.insert(p.center, p.index)
+            kd.balance()
+            keep_pos = a.symmetry == "x+"
+            for p in me.polygons:
+                if (p.center.x < 0) == keep_pos:
+                    m = Vector((-p.center.x, p.center.y, p.center.z))
+                    _co, j, _d = kd.find(m)
+                    lab[p.index] = lab[j]
 
-    if a.symmetry != "none":
-        kd = kdtree.KDTree(len(me.polygons))
+        used = sorted(set(int(v) for v in lab), key=lambda j: -int(np.sum(lab == j)))
+        remap = {old: new for new, old in enumerate(used)}
+        lab = np.array([remap[int(v)] for v in lab])
+        pal = pal[used]
+        n = len(pal)
+        cell = 8
+        img = bpy.data.images.new(f"{a.name}_palette", width=n * cell, height=cell, alpha=False)
+        px = np.zeros((cell, n * cell, 4), dtype=np.float32)
+        for j, c in enumerate(pal):
+            px[:, j * cell:(j + 1) * cell, :3] = c
+            px[:, j * cell:(j + 1) * cell, 3] = 1
+        img.pixels.foreach_set(px.ravel())
+        img.update()
+        pal_png = out / f"{a.name}_palette.png"
+        img.filepath_raw = str(pal_png)
+        img.file_format = "PNG"
+        img.save()
+
+        for uvl in list(me.uv_layers):
+            me.uv_layers.remove(uvl)
+        uvl = me.uv_layers.new(name="UVMap")
         for p in me.polygons:
-            kd.insert(p.center, p.index)
-        kd.balance()
-        keep_pos = a.symmetry == "x+"
+            u = (lab[p.index] + 0.5) / n
+            for li in p.loop_indices:
+                uvl.data[li].uv = (u, 0.5)
+        for nm in [ca.name for ca in me.color_attributes]:
+            me.color_attributes.remove(me.color_attributes[nm])
+
+        mat = bpy.data.materials.new(f"{a.name}_mat")
+        mat.use_nodes = True
+        bsdf = next(nd for nd in mat.node_tree.nodes if nd.type == "BSDF_PRINCIPLED")
+        tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
+        tex.image = img
+        tex.interpolation = "Closest"
+        mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+        bsdf.inputs["Roughness"].default_value = 0.8
+        me.materials.clear()
+        me.materials.append(mat)
         for p in me.polygons:
-            if (p.center.x < 0) == keep_pos:
-                m = Vector((-p.center.x, p.center.y, p.center.z))
-                _co, j, _d = kd.find(m)
-                lab[p.index] = lab[j]
-
-    used = sorted(set(int(v) for v in lab), key=lambda j: -int(np.sum(lab == j)))
-    remap = {old: new for new, old in enumerate(used)}
-    lab = np.array([remap[int(v)] for v in lab])
-    pal = pal[used]
-    n = len(pal)
-    cell = 8
-    img = bpy.data.images.new(f"{a.name}_palette", width=n * cell, height=cell, alpha=False)
-    px = np.zeros((cell, n * cell, 4), dtype=np.float32)
-    for j, c in enumerate(pal):
-        px[:, j * cell:(j + 1) * cell, :3] = c
-        px[:, j * cell:(j + 1) * cell, 3] = 1
-    img.pixels.foreach_set(px.ravel())
-    img.update()
-    pal_png = out / f"{a.name}_palette.png"
-    img.filepath_raw = str(pal_png)
-    img.file_format = "PNG"
-    img.save()
-
-    for uvl in list(me.uv_layers):
-        me.uv_layers.remove(uvl)
-    uvl = me.uv_layers.new(name="UVMap")
-    for p in me.polygons:
-        u = (lab[p.index] + 0.5) / n
-        for li in p.loop_indices:
-            uvl.data[li].uv = (u, 0.5)
-    for nm in [ca.name for ca in me.color_attributes]:
-        me.color_attributes.remove(me.color_attributes[nm])
-
-    mat = bpy.data.materials.new(f"{a.name}_mat")
-    mat.use_nodes = True
-    bsdf = next(nd for nd in mat.node_tree.nodes if nd.type == "BSDF_PRINCIPLED")
-    tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
-    tex.image = img
-    tex.interpolation = "Closest"
-    mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.8
-    me.materials.clear()
-    me.materials.append(mat)
-    for p in me.polygons:
-        p.material_index = 0
+            p.material_index = 0
 
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)

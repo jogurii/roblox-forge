@@ -71,7 +71,10 @@ Claude, from the body plan only:
    Places `from`/`to` by looking at the `compare.png` views and the mesh bounds, and picks amplitude and period
    by size: small light parts swing wider and faster than big heavy ones.
 3. Runs `rig-chains` on the `rig-mesh` FBX. Body weights stay as they are; when `rig-mesh` (UniRig) gave
-   several tails one shared chain, list that chain's first bone in `remove_bones`. A refusal means a `from`/`to` is off the mesh: fix the position; never add `--force` to
+   several tails one shared chain, list that chain's first bone in `remove_bones`. UniRig names and counts
+   bones differently on every run (one run gave the kitsune one tail chain and ears, the next two tail chains
+   and no ears), so read this run's bone tree before writing `chains.json`, and add ear chains from the body
+   plan when it gave none. A refusal means a `from`/`to` is off the mesh: fix the position; never add `--force` to
    get past it unless the part is real but thinner than its radius.
 4. Shows `sway.png` and the body animation, and names any stretched area.
 

@@ -95,14 +95,18 @@ def relink_textures(src: Path, texture):
     for im in bpy.data.images:
         if im.size[0] > 0:
             continue
-        cands = [texture] if texture else []
-        for d in [src.parent] + [p for p in src.parent.parent.iterdir() if p.is_dir()]:
-            cands.append(d / f"{im.name}.png")
-        f = next((c for c in cands if c and c.is_file()), None)
+        if texture:
+            found = [texture] if texture.is_file() else []
+        elif (src.parent / f"{im.name}.png").is_file():
+            found = [src.parent / f"{im.name}.png"]
+        else:
+            found = sorted((p / f"{im.name}.png" for p in src.parent.parent.iterdir()
+                            if p.is_dir() and (p / f"{im.name}.png").is_file()), key=lambda f: -f.stat().st_mtime)
+        f = found[0] if found else None
         if f:
             im.filepath = str(f)
             im.reload()
-            out.append({"image": im.name, "file": str(f)})
+            out.append({"image": im.name, "file": str(f), "other_candidates": [str(c) for c in found[1:]]})
         else:
             out.append({"image": im.name, "file": None})
     return out

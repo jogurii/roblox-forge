@@ -176,8 +176,8 @@ Uploads: images go up as type `Image` (the id is the real Image id); `--ids-file
 ```powershell
 python <skill-dir>/scripts/forge_cli.py image-to-3d concept.png assets/rigs/ --name HeroBoss --quality hero --rig boss_titan
 python <skill-dir>/scripts/forge_cli.py mesh-clean meshy_fox.glb assets/fox/ --name Kitsune --tris 7000 --colors 6
-# local generators give shape only: colour it from the split turnaround views
-python <skill-dir>/scripts/forge_cli.py mesh-clean hunyuan_fox.glb assets/fox/ --name Kitsune --views-dir sheets/fox_views/
+# local generators give shape only: bake a 1024 texture from the split views, snapped to the sheet's palette
+python <skill-dir>/scripts/forge_cli.py mesh-clean hunyuan_fox.glb assets/fox/ --name Kitsune --views-dir sheets/fox_views/ --palette "#F2F2EF,#C8202A,#8C1A22,#1E1E1E"
 python <skill-dir>/scripts/forge_cli.py rig-mesh assets/rigs/mesh.glb assets/rigs/ --name Creature --rig quadruped --anim walk
 python <skill-dir>/scripts/forge_cli.py sfx assets/sfx/slam.ogg --prompt "heavy timber club smash" --mode auto
 ```

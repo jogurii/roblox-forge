@@ -68,6 +68,10 @@ def add_chains(mesh: str, chains_json: str, out_dir: str, name: str = "ChainRig"
         return {"ok": False, "returncode": proc.returncode, "error": (proc.stderr or proc.stdout)[-800:]}
     report = json.loads(line[len("RIG_CHAINS_JSON "):])
     lost = [t["image"] for t in report.get("relinked_textures", []) if not t["file"]]
+    unsure = [t for t in report.get("relinked_textures", []) if t.get("other_candidates")]
+    if unsure:
+        report["warning"] = (f"several PNGs named {unsure[0]['image']} were found; used the newest "
+                             f"({unsure[0]['file']}). Pass --texture if that is not the mesh's own texture")
     if lost:
         report["warning"] = (f"texture {', '.join(lost)} has no pixels and no PNG of that name was found; the FBX will "
                              "be untextured. Pass --texture <palette.png>")

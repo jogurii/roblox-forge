@@ -201,6 +201,28 @@ def _kill_proc_tree(proc: subprocess.Popen[str]) -> None:
         pass
 
 
+def _extract_glb_images(glb: Path, out_dir: Path) -> List[str]:
+    """Write a GLB's embedded images next to a rig whose FBX may reference them by name only."""
+    import struct
+    data = glb.read_bytes()
+    if data[:4] != b"glTF":
+        return []
+    jlen = struct.unpack_from("<I", data, 12)[0]
+    doc = json.loads(data[20:20 + jlen])
+    bin_off = 20 + jlen + 8
+    written = []
+    for i, im in enumerate(doc.get("images", [])):
+        bv = doc["bufferViews"][im["bufferView"]] if "bufferView" in im else None
+        if bv is None:
+            continue
+        start = bin_off + bv.get("byteOffset", 0)
+        ext = ".png" if im.get("mimeType", "image/png") == "image/png" else ".jpg"
+        dst = out_dir / f"{im.get('name') or f'image_{i}'}{ext}"
+        dst.write_bytes(data[start:start + bv["byteLength"]])
+        written.append(str(dst))
+    return written
+
+
 def _run_isolated_gpu_job(
     cmd: List[str],
     min_free_vram_mb: int = 4200,
@@ -809,6 +831,7 @@ def auto_rig_mesh(
                 )
                 if proc.returncode == 0 and out_fbx.is_file():
                     textures_preserved = merged_marker.is_file()
+                    images = _extract_glb_images(mp, out_dir) if mp.suffix.lower() == ".glb" else []
                     shutil.rmtree(npz_tmp, ignore_errors=True)
                     return {
                         "tier_used": "tier2_unirig",
@@ -816,6 +839,7 @@ def auto_rig_mesh(
                         "skeleton_fbx": str(skel_fbx) if skel_fbx.is_file() else None,
                         "rigged_fbx": str(out_fbx),
                         "textures_preserved": textures_preserved,
+                        "texture_files": images,
                         "texture_note": "UniRig's FBX can keep the material but lose the image path; rig-chains relinks "
                                         "it (or pass --texture), check the render before upload",
                     }

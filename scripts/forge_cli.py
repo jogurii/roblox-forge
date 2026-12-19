@@ -217,6 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     p_mc.add_argument("--min-island", type=int, default=12, help="drop disconnected pieces with fewer faces than this")
     p_mc.add_argument("--smooth-angle", type=float, default=30.0)
     p_mc.add_argument("--render", type=int, default=640, help="before/after render size in px, 0 = skip renders")
+    p_mc.add_argument("--texture-size", type=int, default=1024, help="with --views-dir: bake view colours into a texture this size; 0 = one flat colour per face")
     p_mc.add_argument("--palette", default=None, help="snap colours to these hex values, e.g. '#F2F2EF,#C8202A,#8C1A22,#1E1E1E' (from the detail sheet)")
     p_mc.add_argument("--views-dir", default=None, help="sheet-split output folder: take colours from view_front/side/back PNGs (for untextured meshes)")
 
@@ -479,7 +480,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(mesh_clean.clean(args.mesh, args.output_dir, name=args.name, tris=args.tris, colors=args.colors,
                                           symmetry=args.symmetry, merge=args.merge, min_island=args.min_island,
                                           smooth_angle=args.smooth_angle, render=args.render,
-                                          views_dir=args.views_dir, palette=args.palette), indent=2))
+                                          views_dir=args.views_dir, palette=args.palette,
+                                          texture_size=args.texture_size), indent=2))
     elif args.cmd == "mesh-variant":
         import mesh_variant
         print(json.dumps(mesh_variant.make_variants(args.mesh, args.palette_png, args.output_dir, variants=args.variants,

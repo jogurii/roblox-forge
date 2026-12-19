@@ -3,7 +3,8 @@
 Usage (through the CLI):
   forge_cli.py mesh-variant assets/fox/Kitsune.glb assets/fox/Kitsune_palette.png assets/fox/variants --variants golden shadow bloom
   forge_cli.py mesh-variant Kitsune.glb Kitsune_palette.png out --map my_variants.json
-The mesh keeps one MeshPart and one TextureID per variant: only the palette PNG changes, so every variant has the
+The mesh keeps one MeshPart and one TextureID per variant: only the palette PNG changes (or, for a texture
+baked by mesh-clean --views-dir, <variant>_texture.png, recoloured slot by slot), so every variant has the
 same shape as the approved base. Writes <variant>_palette.png per variant, variants.json (hex per palette cell, the
 ForgeVFX aura theme and glow colours for the variant) and lineup.png (base + each variant, same camera).
 Custom variants: a JSON object {"name": {"ramp": ["#dark", "#mid", "#light"], "aura": "SolarGold", "glow": "#hex"}}
@@ -79,6 +80,18 @@ def variant_colors(base: List[tuple], spec: Dict[str, Any]) -> List[tuple]:
     return [_ramp(spec["ramp"], 0.08 + 0.9 * (l - lo) / span) for l in lums]
 
 
+def recolour_texture(tex_png: Path, base: List[tuple], cols: List[tuple], dst: Path) -> None:
+    """A mesh-clean texture baked from views holds only palette colours: map each pixel to its nearest base
+    colour and swap it for the variant's colour in that slot."""
+    import numpy as np
+    from PIL import Image
+
+    px = np.asarray(Image.open(tex_png).convert("RGB")).astype(np.int32)
+    b = np.array(base, dtype=np.int32)
+    idx = ((px[:, :, None, :] - b[None, None]) ** 2).sum(-1).argmin(-1)
+    Image.fromarray(np.array(cols, dtype=np.uint8)[idx], "RGB").save(dst)
+
+
 def make_variants(mesh: str, palette_png: str, out_dir: str, variants: Optional[List[str]] = None,
                   map_json: Optional[str] = None, render: int = 420, timeout: float = 900.0) -> Dict[str, Any]:
     mesh_p, pal_p = Path(mesh).resolve(), Path(palette_png).resolve()
@@ -98,13 +111,21 @@ def make_variants(mesh: str, palette_png: str, out_dir: str, variants: Optional[
     from PIL import Image
 
     cell = Image.open(pal_p).height
+    tex_p = pal_p.with_name(pal_p.name.replace("_palette.png", "_texture.png"))
+    baked = tex_p.is_file() and tex_p != pal_p
     manifest: Dict[str, Any] = {"base": {"palette_png": str(pal_p), "colors": ["#%02x%02x%02x" % c for c in base]}}
+    if baked:
+        manifest["base"]["texture_png"] = str(tex_p)
     for name, spec in specs.items():
         cols = variant_colors(base, spec)
         dst = out / f"{name}_palette.png"
         write_palette(cols, cell, dst)
         manifest[name] = {"palette_png": str(dst), "colors": ["#%02x%02x%02x" % c for c in cols],
                           "aura": spec.get("aura"), "glow": spec.get("glow")}
+        if baked:
+            tdst = out / f"{name}_texture.png"
+            recolour_texture(tex_p, base, cols, tdst)
+            manifest[name]["texture_png"] = str(tdst)
     (out / "variants.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
     report: Dict[str, Any] = {"ok": True, "variants": list(specs), "manifest": str(out / "variants.json")}
     if render:
@@ -112,7 +133,8 @@ def make_variants(mesh: str, palette_png: str, out_dir: str, variants: Optional[
         if not runner:
             report["render_error"] = "no headless Blender or bpy found; palettes were written without a lineup"
             return report
-        jobs = [["base", str(pal_p)]] + [[n, manifest[n]["palette_png"]] for n in specs]
+        key = "texture_png" if baked else "palette_png"
+        jobs = [["base", manifest["base"][key]]] + [[n, manifest[n][key]] for n in specs]
         job_file = out / "_lineup_jobs.json"
         job_file.write_text(json.dumps(jobs), encoding="utf-8")
         script = str(HERE / "mesh_variant_bpy.py")
