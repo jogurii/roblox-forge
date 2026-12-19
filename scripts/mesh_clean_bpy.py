@@ -408,4 +408,5 @@ def main():
     print("MESH_CLEAN_JSON " + json.dumps(report))
 
 
-main()
+if __name__ == "__main__":
+    main()

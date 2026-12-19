@@ -218,6 +218,28 @@ def main(argv: list[str] | None = None) -> int:
     p_mc.add_argument("--smooth-angle", type=float, default=30.0)
     p_mc.add_argument("--render", type=int, default=640, help="before/after render size in px, 0 = skip renders")
 
+    p_mv = sub.add_parser("mesh-variant", help="Palette-swap variants (golden, shadow, bloom...) of a mesh-clean mesh + lineup render")
+    p_mv.add_argument("mesh")
+    p_mv.add_argument("palette_png")
+    p_mv.add_argument("output_dir")
+    p_mv.add_argument("--variants", nargs="+", default=None, help="presets: golden shadow frost bloom ember toxic")
+    p_mv.add_argument("--map", default=None, help="JSON of custom variants (ramp or colors per palette cell)")
+    p_mv.add_argument("--render", type=int, default=420, help="lineup render size per model in px, 0 = skip")
+
+    p_ss = sub.add_parser("sheet-split", help="Cut a turnaround sheet on a plain background into one image per view")
+    p_ss.add_argument("sheet")
+    p_ss.add_argument("output_dir")
+    p_ss.add_argument("--names", nargs="+", default=None, help="view names left to right, e.g. front side back three_quarter")
+    p_ss.add_argument("--threshold", type=int, default=28, help="colour distance from the background that counts as figure")
+    p_ss.add_argument("--size", type=int, default=1024, help="square output size per view in px")
+
+    p_rc = sub.add_parser("rig-chains", help="Add tail/tentacle/ear/wing bone chains with a looping sway to a rig or plain mesh")
+    p_rc.add_argument("mesh")
+    p_rc.add_argument("chains_json")
+    p_rc.add_argument("output_dir")
+    p_rc.add_argument("--name", default="ChainRig")
+    p_rc.add_argument("--render", type=int, default=420, help="sway preview size per frame in px, 0 = skip")
+
     p_autorig = sub.add_parser("rig-mesh", help="Auto-rig any .glb/.obj/.fbx mesh using Mixed Tier 2 (UniRig) or Tier 1 Blender auto-fitter")
     p_autorig.add_argument("mesh")
     p_autorig.add_argument("output_dir")
@@ -444,6 +466,18 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(mesh_clean.clean(args.mesh, args.output_dir, name=args.name, tris=args.tris, colors=args.colors,
                                           symmetry=args.symmetry, merge=args.merge, min_island=args.min_island,
                                           smooth_angle=args.smooth_angle, render=args.render), indent=2))
+    elif args.cmd == "mesh-variant":
+        import mesh_variant
+        print(json.dumps(mesh_variant.make_variants(args.mesh, args.palette_png, args.output_dir, variants=args.variants,
+                                                    map_json=args.map, render=args.render), indent=2))
+    elif args.cmd == "sheet-split":
+        import sheet_split
+        print(json.dumps(sheet_split.split(args.sheet, args.output_dir, names=args.names, threshold=args.threshold,
+                                           size=args.size), indent=2))
+    elif args.cmd == "rig-chains":
+        import rig_chains
+        print(json.dumps(rig_chains.add_chains(args.mesh, args.chains_json, args.output_dir, name=args.name,
+                                               render=args.render), indent=2))
     elif args.cmd == "rig-mesh":
         res = ai_local_bridge.auto_rig_mesh(
             args.mesh,

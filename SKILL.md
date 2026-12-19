@@ -23,7 +23,7 @@ improvising engine rules. When forge's summaries and a domain skill disagree, th
   before editing. Follow `roblox-studio-workflow` for how to edit and prove changes.
 - **CLI:** `python <skill-dir>/scripts/forge_cli.py doctor` on a new device. Use the Python that has
   `requirements.txt` installed and **no `-I` flag** (isolated mode hides the packages). Every command
-  prints JSON: read it. All 38 commands and their arguments: [references/cli_commands.md](references/cli_commands.md).
+  prints JSON: read it. All 41 commands and their arguments: [references/cli_commands.md](references/cli_commands.md).
 - **ComfyUI Local Visual Hub (`D:\ComfyUI`):** for 2D thumbnails, Reveal Card art, VFX textures, upscaling (`4x-UltraSharp`), and local video gen, use `python <skill-dir>/scripts/comfy_bridge.py status|run <workflow.json> --out <dir> --prompt "..."` (auto-unloads VRAM after every job so it never collides with `E:\RobloxForge_AI` or `kinearc`). Templates live in `D:\ComfyUI\workflows\roblox_forge\` and `D:\ComfyUI\workflows\kinearc\`.
 - **Blender:** not needed. The CLI runs Blender headless for rigging, decimation, FBX export and 3D icon
   renders. Use `blender-mcp` only for hand edits in a live Blender window.
@@ -156,6 +156,10 @@ through `mesh-clean` before rigging: merge by distance, drop loose junk, symmetr
 dissolve degenerates, recolour to N flat colours on one palette texture (one MeshPart), smooth by angle.
 Check its `compare.png` and palette against the sheet; use `--symmetry none` for asymmetric models
 (one-sided hair, a weapon in one hand), since mirroring copies one half over the other.
+The full chain: `sheet-split` (views for multi-image generators) → image-to-3D → `mesh-clean` → `rig-mesh`
+(body) → `rig-chains` for parts with a free end (tails, tentacles, ears, wings, hair; not a neck that carries
+a head) → `mesh-variant` for mutations. Variants only swap the palette PNG, so every Golden/Shadow/Bloom
+member keeps the approved shape; pair each with the ForgeVFX aura named in its `variants.json`.
 4. **Code (Tier 1):** stud/voxel Parts + `Motor6D`, `vfx-tex`, `vfx-flipbook`, `vfx-mesh`, `sfx --preset`, `luau-anims`.
 
 **Creatures, pets and mounts in the brick-built look** (chunky blocks, panel insets, studs, Neon accents) skip the
@@ -229,6 +233,12 @@ Follow `roblox-studio-workflow`'s verification ladder and report what ran and wh
   server killed mid-grant is granted exactly once per `PurchaseId`. Audit receipts with Studio
   `rbx-process-receipt-misuse`. Fire every remote with wrong types, NaN, negative, huge and out-of-range values
   and confirm the server rejects each one.
+- **Mesh import gate (every new or changed model, after upload):** insert the uploaded model in a test place and
+  read back with `execute_luau`: MeshPart count (a `mesh-clean` mesh must stay one MeshPart), `TextureID` set and
+  `ContentProvider` load status of the texture, `Size` in studs against the design size, the bones and
+  `AnimationController`/`Animator` for rigs, and the triangle count against the budget. Play each animation
+  once with `video_capture` (sway loops without a pop at the loop point, no torn faces), and capture each variant
+  next to the base in the same light. List spec vs place in a table, like the pick match gate.
 - Before publishing: `roblox-publish-checklist`. Return Studio to Edit mode when done.
 
 ### Phase 7: Soft launch, then LiveOps

@@ -1,0 +1,79 @@
+"""rig-chains: add bone chains (tails, tentacles, ears, wings, hair) with a looping follow-through sway.
+
+Usage (through the CLI):
+  forge_cli.py rig-chains assets/fox/Kitsune_rigged.fbx assets/fox/chains.json assets/fox/rig --name Kitsune
+Input is a rig-mesh FBX (chains are parented to its bones and the whole mesh is re-skinned) or a plain mesh
+(a Root bone is created). chains.json:
+  {"loop": 2.0, "chains": [
+    {"name": "Tail", "parent": "Pelvis", "from": [0.5, 0.9, 0.5], "to": [0.5, 1.0, 0.85], "segments": 4,
+     "fan": 9, "spread": 150, "fan_axis": "y", "axis": "x", "amp": 18, "period": 1.0, "phase": 0.6},
+    {"name": "Ear", "parent": "Head", "from": [0.4, 0.1, 0.9], "to": [0.38, 0.12, 1.0], "segments": 2,
+     "mirror": true, "amp": 6, "radius": 0.04}]}
+from/to are fractions of the mesh bounding box: x 0..1 left to right, y 0..1 front (-Y) to back, z 0..1 ground
+to top. fan makes N copies rotated across `spread` degrees around fan_axis at the start point; mirror makes
+_L/_R copies across X. radius (fraction of the bounding-box diagonal, default 0.06) limits which vertices a
+chain may move, so a tail does not drag the body with it. Each bone swings on `axis` with amplitude growing toward the tip and a phase lag per
+bone, so the motion travels down the chain; copies are offset so nine tails never move in lockstep.
+Writes <name>.fbx and sway.png (three frames of the loop). Self-check: sway.png shows the chains in three
+different positions with no torn or stretched faces. Vertices automatic (heat) weights miss get a smooth
+blend of their three nearest bones; when heat weighting fails on most of the mesh, every vertex is blended
+that way (reported as distance_weighted_vertices).
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, Dict
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import ai_local_bridge
+
+
+def add_chains(mesh: str, chains_json: str, out_dir: str, name: str = "ChainRig", render: int = 420,
+               timeout: float = 900.0) -> Dict[str, Any]:
+    src, spec = Path(mesh).resolve(), Path(chains_json).resolve()
+    for p in (src, spec):
+        if not p.is_file():
+            return {"ok": False, "error": f"file not found: {p}"}
+    try:
+        chains = json.loads(spec.read_text(encoding="utf-8")).get("chains")
+    except json.JSONDecodeError as exc:
+        return {"ok": False, "error": f"chains file is not valid JSON: {exc}"}
+    if not chains:
+        return {"ok": False, "error": "chains file has no 'chains' list"}
+    out = Path(out_dir).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    runner = ai_local_bridge.find_blender_runner()
+    if not runner:
+        return {"ok": False, "error": "no headless Blender or bpy found; run forge_cli.py doctor"}
+    script = str(HERE / "rig_chains_bpy.py")
+    args = [str(src), str(spec), str(out), name, str(render)]
+    cmd = ([runner["executable"], "--background", "--python", script, "--"] if runner["kind"] == "blender_cli"
+           else [runner["executable"], script]) + args
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=str(out))
+    line = next((l for l in proc.stdout.splitlines() if l.startswith("RIG_CHAINS_JSON ")), None)
+    if not line:
+        return {"ok": False, "returncode": proc.returncode, "error": (proc.stderr or proc.stdout)[-800:]}
+    report = json.loads(line[len("RIG_CHAINS_JSON "):])
+    stills = [Path(p) for p in report.pop("stills", [])]
+    if stills and all(p.is_file() for p in stills):
+        from PIL import Image
+
+        ims = [Image.open(p).convert("RGB") for p in stills]
+        sheet = Image.new("RGB", (sum(i.width for i in ims), ims[0].height))
+        x = 0
+        for im in ims:
+            sheet.paste(im, (x, 0))
+            x += im.width
+        sheet.save(out / "sway.png")
+        for p in stills:
+            p.unlink()
+        report["sway"] = str(out / "sway.png")
+    report["ok"] = True
+    if report.get("heat_weighted_share", 1) < 0.5:
+        report["warning"] = ("automatic weights failed on most of the mesh, so all of it uses distance blending; "
+                             "check sway.png for stretched areas near the chain roots")
+    return report

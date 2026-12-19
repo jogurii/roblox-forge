@@ -13,8 +13,9 @@ backs, merged legs and lost tails come from. A turnaround sheet gives it every s
    picked are wasted work.
 3. **Turnaround** of the picked take, with the template below.
 4. **Sheet check** (below). A sheet that fails goes back to step 3, never on to 3D.
-5. **Split the views** into separate images when the generator accepts several views (multi-image or
-   multiview input); otherwise give it the 3/4 view. Keep the full sheet in the project as the reference.
+5. **Split the views** with `forge_cli.py sheet-split sheet.png views/ --names front side back three_quarter`
+   (check `boxes.png`) when the generator accepts several views (multi-image or multiview input); otherwise
+   give it the 3/4 view. Keep the full sheet in the project as the reference.
 6. `image-to-3d` → `mesh-clean` → `rig-mesh`, with a lineup render after each step.
 
 ## Turnaround prompt template
