@@ -56,7 +56,8 @@ the approved sheet into the body plan and shows it to the owner as a short list 
 **3. Mesh**
 > Turn this sheet into a Roblox mesh: `<triangle budget>` triangles, `<N>` colours.
 
-Claude: `sheet-split` (check `boxes.png`), image-to-3D, then `mesh-clean` with the budget and colour count,
+Claude: `sheet-split` (check `boxes.png`), image-to-3D, then `mesh-clean` with the budget and colour count
+(`--views-dir` with the split views when the generator gave shape only, as local Hunyuan3D-2mini/2mv do),
 `--symmetry none` when the body plan says `asymmetric`. Shows `compare.png` and the palette next to the sheet.
 
 **4. Rig and animate**

@@ -34,6 +34,7 @@ def parse_args():
     p.add_argument("--smooth-angle", type=float, default=30.0)
     p.add_argument("--despeckle", type=int, default=2)
     p.add_argument("--render", type=int, default=640, help="before/after render size in px, 0 = skip")
+    p.add_argument("--views-dir", default=None, help="folder with view_front/view_side/view_back PNGs (sheet-split output) to take colours from")
     return p.parse_args(argv)
 
 
@@ -154,6 +155,142 @@ def build_sampler(src):
         return (0.7, 0.7, 0.7)
 
     return sample, img is not None
+
+
+VIEW_NAMES = {"front": ("front",), "back": ("back",), "side": ("side", "left", "right", "left_side", "right_side")}
+
+
+def load_view(path: Path):
+    img = bpy.data.images.load(str(path), check_existing=False)
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)[::-1, :, :3].copy()
+    k = max(2, min(h, w) // 200)
+    border = np.concatenate([px[:k].reshape(-1, 3), px[-k:].reshape(-1, 3), px[:, :k].reshape(-1, 3), px[:, -k:].reshape(-1, 3)])
+    bins = (border * 16).astype(int)
+    keys, counts = np.unique(bins, axis=0, return_counts=True)
+    bg = border[(bins == keys[counts.argmax()]).all(axis=1)].mean(axis=0)
+    mask = np.abs(px - bg).max(axis=2) > 0.11
+    ys, xs = np.where(mask)
+    if len(xs) == 0:
+        return None
+    return {"px": px, "mask": mask, "box": (xs.min(), ys.min(), xs.max(), ys.max()), "name": path.stem}
+
+
+def view_colors(obj, views_dir: Path, report: dict):
+    """Colour per face projected from orthographic turnaround views; faces no view can see are filled from neighbours."""
+    found = {}
+    for key, aliases in VIEW_NAMES.items():
+        for al in aliases:
+            f = views_dir / f"view_{al}.png"
+            if f.is_file():
+                v = load_view(f)
+                if v:
+                    found[key] = v
+                break
+    if not found:
+        raise SystemExit(f"no view_front/view_side/view_back PNGs in {views_dir}")
+    me = obj.data
+    co = np.array([v.co[:] for v in me.vertices])
+    mn, mx = co.min(0), co.max(0)
+
+    def mapping(view, u_axis, u_sign):
+        x0, y0, x1, y1 = view["box"]
+        u = co[:, u_axis] * u_sign
+        umin, umax = u.min(), u.max()
+
+        def to_px(p):
+            uu = p[u_axis] * u_sign
+            ix = x0 + (uu - umin) / max(umax - umin, 1e-9) * (x1 - x0)
+            iy = y0 + (mx[2] - p[2]) / max(mx[2] - mn[2], 1e-9) * (y1 - y0)
+            return int(round(ix)), int(round(iy))
+        return to_px
+
+    def iou(view, to_px):
+        x0, y0, x1, y1 = view["box"]
+        g = 96
+        grid = np.zeros((g, g), bool)
+        sx, sy = (g - 1) / max(x1 - x0, 1), (g - 1) / max(y1 - y0, 1)
+        me.calc_loop_triangles()
+        P = np.array([[(to_px(v.co)[0] - x0) * sx, (to_px(v.co)[1] - y0) * sy] for v in me.vertices])
+        gy, gx = np.mgrid[0:g, 0:g]
+        for lt in me.loop_triangles:
+            a_, b_, c_ = P[list(lt.vertices)]
+            lo = np.floor(np.minimum(np.minimum(a_, b_), c_)).astype(int).clip(0, g - 1)
+            hi = np.ceil(np.maximum(np.maximum(a_, b_), c_)).astype(int).clip(0, g - 1)
+            X, Y = gx[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1], gy[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1]
+            d = (b_[1] - c_[1]) * (a_[0] - c_[0]) + (c_[0] - b_[0]) * (a_[1] - c_[1])
+            if abs(d) < 1e-9:
+                continue
+            l1 = ((b_[1] - c_[1]) * (X - c_[0]) + (c_[0] - b_[0]) * (Y - c_[1])) / d
+            l2 = ((c_[1] - a_[1]) * (X - c_[0]) + (a_[0] - c_[0]) * (Y - c_[1])) / d
+            inside = (l1 >= -0.05) & (l2 >= -0.05) & (1 - l1 - l2 >= -0.05)
+            grid[lo[1]:hi[1] + 1, lo[0]:hi[0] + 1] |= inside
+        sub = view["mask"][y0:y1 + 1, x0:x1 + 1]
+        yy = (np.arange(g) / (g - 1) * (sub.shape[0] - 1)).astype(int)
+        xx = (np.arange(g) / (g - 1) * (sub.shape[1] - 1)).astype(int)
+        ref = sub[yy][:, xx]
+        return float((grid & ref).sum() / max((grid | ref).sum(), 1))
+
+    cams = []
+    if "front" in found:
+        m = mapping(found["front"], 0, 1)
+        cams.append(("front", found["front"], Vector((0, -1, 0)), m, iou(found["front"], m)))
+    if "back" in found:
+        m = mapping(found["back"], 0, -1)
+        cams.append(("back", found["back"], Vector((0, 1, 0)), m, iou(found["back"], m)))
+    if "side" in found:
+        sv = found["side"]
+        a_map, b_map = mapping(sv, 1, -1), mapping(sv, 1, 1)
+        ia, ib = iou(sv, a_map), iou(sv, b_map)
+        near_map, far_map = (a_map, b_map) if ia >= ib else (b_map, a_map)
+        cams.append(("side", sv, Vector((-1, 0, 0)) if ia >= ib else Vector((1, 0, 0)), near_map, max(ia, ib)))
+        cams.append(("side_mirrored", sv, Vector((1, 0, 0)) if ia >= ib else Vector((-1, 0, 0)),
+                     lambda p, f=near_map: f(Vector((-p[0], p[1], p[2]))), max(ia, ib)))
+    report["view_fit"] = {c[0]: round(c[4], 2) for c in cams if c[0] != "side_mirrored"}
+
+    bvh = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
+    diag = float(np.linalg.norm(mx - mn))
+    cols = [None] * len(me.polygons)
+    for p in me.polygons:
+        n = p.normal
+        order = sorted(cams, key=lambda c: -n.dot(c[2]))
+        for _nm, view, d, to_px, _fit in order:
+            if n.dot(d) < 0.15:
+                break
+            origin = p.center + n * diag * 0.002
+            if bvh.ray_cast(origin, d, diag * 2)[0] is not None:
+                continue
+            ix, iy = to_px(p.center)
+            h, w = view["mask"].shape
+            x0, x1, y0, y1 = max(ix - 2, 0), min(ix + 3, w), max(iy - 2, 0), min(iy + 3, h)
+            if x0 >= x1 or y0 >= y1:
+                continue
+            m = view["mask"][y0:y1, x0:x1]
+            if not m.any():
+                continue
+            cols[p.index] = np.median(view["px"][y0:y1, x0:x1][m], axis=0)
+            break
+    nbr = {}
+    for p in me.polygons:
+        for ek in p.edge_keys:
+            nbr.setdefault(ek, []).append(p.index)
+    adj = [[] for _ in me.polygons]
+    for fs in nbr.values():
+        for i in fs:
+            adj[i].extend(j for j in fs if j != i)
+    missing = sum(c is None for c in cols)
+    for _ in range(50):
+        todo = [i for i, c in enumerate(cols) if c is None]
+        if not todo:
+            break
+        for i in todo:
+            got = [cols[j] for j in adj[i] if cols[j] is not None]
+            if got:
+                cols[i] = np.median(np.array(got), axis=0)
+    report["faces_coloured_from_neighbours"] = missing
+    return np.array([c if c is not None else np.array([0.7, 0.7, 0.7]) for c in cols])
 
 
 def kmeans(x: np.ndarray, k: int, iters: int = 30, seed: int = 7):
@@ -301,14 +438,18 @@ def main():
     bm.free()
     me = obj.data
 
-    cols = []
-    for p in me.polygons:
-        vs = [me.vertices[i].co for i in p.vertices]
-        c = p.center
-        pts = [c] + [c.lerp(v, 0.6) for v in vs]
-        s = np.array([sample(q) for q in pts], dtype=np.float64)
-        cols.append(np.median(s, axis=0))
-    cols = np.array(cols)
+    if a.views_dir:
+        cols = view_colors(obj, Path(a.views_dir), report)
+        report["colour_source"] = "views"
+    else:
+        cols = []
+        for p in me.polygons:
+            vs = [me.vertices[i].co for i in p.vertices]
+            c = p.center
+            pts = [c] + [c.lerp(v, 0.6) for v in vs]
+            s = np.array([sample(q) for q in pts], dtype=np.float64)
+            cols.append(np.median(s, axis=0))
+        cols = np.array(cols)
     pal, lab = kmeans(cols, a.colors)
 
     nbr = [set() for _ in me.polygons]

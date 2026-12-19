@@ -4,6 +4,9 @@ Usage (through the CLI):
   forge_cli.py mesh-clean fox_meshy.glb assets/fox/ --name Kitsune --tris 7000 --colors 6
 Writes <name>.glb, <name>.fbx (palette texture embedded), <name>_palette.png, before.png, after.png and
 compare.png (before | after), and prints a JSON report (triangles in/out, palette hex + share per colour).
+Untextured meshes (local Hunyuan3D shape only): pass --views-dir with sheet-split's view_front/view_side/
+view_back PNGs and each face takes its colour from the view that sees it best, with occlusion checked;
+view_fit in the report says how well each view's outline matches the mesh (1.0 = exact).
 Self-check: run it on any textured .glb and confirm tris_out <= --tris and compare.png looks like the source.
 """
 from __future__ import annotations
@@ -38,7 +41,7 @@ def _compare(before: Path, after: Path, dst: Path, report: Dict[str, Any]) -> No
 
 def clean(mesh: str, out_dir: str, name: str = "CleanMesh", tris: int = 7000, colors: int = 6,
           symmetry: str = "x+", merge: float = 0.0005, min_island: int = 12, smooth_angle: float = 30.0,
-          render: int = 640, timeout: float = 900.0) -> Dict[str, Any]:
+          render: int = 640, views_dir: str = None, timeout: float = 900.0) -> Dict[str, Any]:
     src = Path(mesh).resolve()
     if not src.is_file():
         return {"ok": False, "error": f"mesh not found: {src}"}
@@ -50,6 +53,11 @@ def clean(mesh: str, out_dir: str, name: str = "CleanMesh", tris: int = 7000, co
     args = [str(src), str(out), "--name", name, "--tris", str(tris), "--colors", str(colors),
             "--symmetry", symmetry, "--merge", str(merge), "--min-island", str(min_island),
             "--smooth-angle", str(smooth_angle), "--render", str(render)]
+    if views_dir:
+        vd = Path(views_dir).resolve()
+        if not vd.is_dir():
+            return {"ok": False, "error": f"views folder not found: {vd}"}
+        args += ["--views-dir", str(vd)]
     script = str(HERE / "mesh_clean_bpy.py")
     cmd = ([runner["executable"], "--background", "--python", script, "--"] if runner["kind"] == "blender_cli"
            else [runner["executable"], script]) + args
@@ -63,7 +71,11 @@ def clean(mesh: str, out_dir: str, name: str = "CleanMesh", tris: int = 7000, co
         _compare(Path(report["before"]), Path(report["after"]), cmp_png, report)
         report["compare"] = str(cmp_png)
     report["ok"] = report["tris_out"] <= tris
-    if report.get("colour_source") != "texture":
+    fits = report.get("view_fit", {})
+    if fits and min(fits.values()) < 0.5:
+        report["warning"] = (f"a view matches the mesh outline poorly ({fits}); its colours may land on the wrong "
+                             "parts. Check compare.png, and that the sheet views are orthographic and in one pose")
+    if report.get("colour_source") not in ("texture", "views"):
         report["note"] = "the source has no base colour texture, so the palette comes from its material colours"
     if not report["ok"]:
         report["warning"] = f"tris_out {report['tris_out']} is over the budget {tris}"

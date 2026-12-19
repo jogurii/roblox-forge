@@ -217,6 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     p_mc.add_argument("--min-island", type=int, default=12, help="drop disconnected pieces with fewer faces than this")
     p_mc.add_argument("--smooth-angle", type=float, default=30.0)
     p_mc.add_argument("--render", type=int, default=640, help="before/after render size in px, 0 = skip renders")
+    p_mc.add_argument("--views-dir", default=None, help="sheet-split output folder: take colours from view_front/side/back PNGs (for untextured meshes)")
 
     p_mv = sub.add_parser("mesh-variant", help="Palette-swap variants (golden, shadow, bloom...) of a mesh-clean mesh + lineup render")
     p_mv.add_argument("mesh")
@@ -466,7 +467,8 @@ def main(argv: list[str] | None = None) -> int:
         import mesh_clean
         print(json.dumps(mesh_clean.clean(args.mesh, args.output_dir, name=args.name, tris=args.tris, colors=args.colors,
                                           symmetry=args.symmetry, merge=args.merge, min_island=args.min_island,
-                                          smooth_angle=args.smooth_angle, render=args.render), indent=2))
+                                          smooth_angle=args.smooth_angle, render=args.render,
+                                          views_dir=args.views_dir), indent=2))
     elif args.cmd == "mesh-variant":
         import mesh_variant
         print(json.dumps(mesh_variant.make_variants(args.mesh, args.palette_png, args.output_dir, variants=args.variants,
