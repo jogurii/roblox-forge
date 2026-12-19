@@ -176,7 +176,9 @@ member keeps the approved shape; pair each with the ForgeVFX aura named in its `
 **Creatures, pets and mounts in the brick-built look** (chunky blocks, panel insets, studs, Neon accents) skip the
 ladder: design them as part lists and build them from Parts with `scripts/creatures/`
 ([references/brick_creatures.md](references/brick_creatures.md)). Smooth AI meshes read as vinyl toys, and
-voxelising them gives blobs. Brick lettering for banners/stickers: `forge_cli.py brick-word "THROW!" out_dir --style chunky|stacked`.
+voxelising them gives blobs. Hero creatures matched to a turnaround sheet use `creatures/brick_builder.py` (volume
+helpers and an expression system with presets or free parameters), then `brick-render`, `brick-compare` and
+`brick-export` (one mesh per rig group). Brick lettering for banners/stickers: `forge_cli.py brick-word "THROW!" out_dir --style chunky|stacked`.
 Uploads: images go up as type `Image` (the id is the real Image id); `--ids-file` records `name | image id | source`.
 
 ```powershell

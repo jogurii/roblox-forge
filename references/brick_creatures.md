@@ -82,3 +82,56 @@ write `Lighting.Technology` (needs RobloxScript capability); set it by hand in P
 - Spec → Roblox axes: `(x, y, z) → (-x, z, y)`, a proper rotation, so mirrored parts stay correct.
 - Part counts land around 40–85 per creature (welds not counted). Weld to one root; rig with `Motor6D` per limb
   group when animation is needed.
+
+## Big creatures from a turnaround sheet (`brick_builder.py`)
+Hand-placing a few dozen boxes works for small Bricklings. A hero creature that has to match a reference sheet
+needs a few hundred, so write a short Python script with `creatures/brick_builder.py` that outputs the spec.
+Worked example: `creatures/examples/brick_kitsune.py` (nine-tailed fox, 241 spec parts).
+
+- `lump(name, pos, size, color)`: three overlapping boxes that read as one rounded block. Use these for the body,
+  head, upper legs and paws, so limbs are as thick as the body needs instead of one block wide.
+- `chain(name, points, radii, color, segs, bands, tip, teeth, ...)`: lumps along a curve for tails, necks and legs,
+  with colour bands, a spike tip and a toothed edge where colours meet.
+- `ring()` (ropes, collars), `sided()` (one-sided part), `mirror=True` and `group=` (rig group) on every part.
+- `pose_groups(groups, pivot, rot)`: rotates whole rig groups, e.g. to raise the chin.
+- Measure from the sheet: read each feature's position as a fraction of the sheet's box (front for x, side for y,
+  height for z) and convert with one scale, as the example's `X/Y/Z` helpers do.
+- Long repeated features (tails, spines, tentacles) get the same length and an even fan, split into two depth
+  layers by alternating how far back they lean. Placing each tip where it appears on the sheet makes them short
+  and stacked, because a front or side view hides depth and the sheet's views rarely agree in 3D.
+
+### Expressions
+`face(expression, eye_center, eye_w, eye_h, face_y, mouth_center, mouth_w)` builds the eyes and mouth and returns
+a head tilt for `pose_groups`. `expression` is a preset name from `brick_builder.EXPRESSIONS` (neutral, cheerful,
+elegant, cocky, sleepy, angry, surprised, sad, determined) or your own dict in the same shape:
+
+```python
+{"eyes": {"slant": -4, "lid": 0.34, "liner": 1.0, "iris": 0.95, "look": 0.0, "brow": (0.4, 8), "under": False},
+ "mouth": "line", "pose": [-7, 0, 0]}
+```
+- `lid` (0 to 1) is the biggest lever: about a third closed reads calm or aloof, wide open reads happy or shocked.
+- `brow` is (height above the eye, angle). A positive angle lifts the outer end (stern, angry); a negative one
+  lifts the inner end (sad, worried).
+- `liner` is the length of the coloured flick past the outer corner; long reads elegant, none reads soft.
+- `iris` below 1 with `look` pushes the gaze sideways, which reads aloof or smug.
+- `mouth`: line, smile, smirk (with `mouth_side`), frown, open. `pose` x below 0 lifts the chin.
+- One-sided looks (a raised brow, a wink): give `"eyes": {"R": {...}, "L": {...}}`.
+- Several expression sets on one head: call `face(..., group="Face_smug")` per set and hide all but one in game.
+  The mesh export keeps each face group as its own small mesh, so swapping is a visibility toggle.
+Pick the creature's default expression with the owner from a sheet of presets rendered on its own head.
+
+### Check against the sheet and ship as meshes
+```powershell
+python scripts/forge_cli.py brick-render kitsune.json renders/              # front, left, back, top, 3/4
+python scripts/forge_cli.py brick-compare sheet_views/ renders/ compare.png  # equal height + silhouette overlay
+python scripts/forge_cli.py brick-export kitsune.json mesh/                  # one textured mesh per rig group
+```
+- `brick-compare` reads `view_front/left/back.png` (from `sheet-split`). Grey is shared, red is sheet only, blue
+  is model only. The overlap number finds proportion errors; it does not prove likeness, so judge the 3/4 and top
+  views by eye as well. Expect around 0.7 to 0.8 for a good brick version of a smooth sheet.
+- A creature over about 150 Parts should ship as `brick-export` meshes: the kitsune's 591 Parts become 18 meshes
+  (13.7k triangles) with four 1024 px textures (head, body, legs, tails) and `pivots.json` for the `Motor6D`s,
+  in Roblox axes and studs. It also renders `mesh_front/left/q34.png`; compare them with `brick-render` to confirm
+  the bake kept panels and colours.
+- `--blocks <path>` uses a project's own `block_creature.py` when it has drifted from the skill's copy.
+

@@ -206,6 +206,25 @@ def main(argv: list[str] | None = None) -> int:
     p_3d.add_argument("--backend", choices=["auto", "triposr", "hunyuan3d", "zerogpu"], default="auto")
     p_3d.add_argument("--mode", choices=["auto", "tier1", "tier2"], default="auto")
 
+    p_br = sub.add_parser("brick-render", help="Render a brick creature spec from front/left/back/top/3-4 for checking")
+    p_br.add_argument("spec")
+    p_br.add_argument("output_dir")
+    p_br.add_argument("--views", default="front,left,back,top,q34")
+    p_br.add_argument("--samples", type=int, default=48)
+    p_br.add_argument("--blocks", default=None, help="a project's own block_creature.py (default: the skill's)")
+
+    p_bc = sub.add_parser("brick-compare", help="Sheet views vs brick renders at equal height with a silhouette overlay")
+    p_bc.add_argument("views_dir", help="folder with view_front/left/back.png")
+    p_bc.add_argument("render_dir", help="folder with front/left/back.png from brick-render")
+    p_bc.add_argument("out_png")
+    p_bc.add_argument("--views", default="front,left,back")
+
+    p_be = sub.add_parser("brick-export", help="Brick creature to one textured mesh per rig group + pivots for Motor6Ds")
+    p_be.add_argument("spec")
+    p_be.add_argument("output_dir")
+    p_be.add_argument("--texture", type=int, default=1024)
+    p_be.add_argument("--blocks", default=None)
+
     p_mr = sub.add_parser("mesh-reshape", help="Scale parts (head, muzzle) by box regions and lower triangles with a texture rebake")
     p_mr.add_argument("mesh")
     p_mr.add_argument("spec", help="JSON: regions[] {center, half, scale, pivot, core}, tris, symmetric")
@@ -505,6 +524,15 @@ def main(argv: list[str] | None = None) -> int:
             backend=args.backend,
         )
         print(json.dumps(res, indent=2))
+    elif args.cmd == "brick-render":
+        import brick_tools
+        print(json.dumps(brick_tools.render(args.spec, args.output_dir, args.views, args.samples, args.blocks), indent=2))
+    elif args.cmd == "brick-compare":
+        import brick_tools
+        print(json.dumps(brick_tools.compare(args.views_dir, args.render_dir, args.out_png, args.views), indent=2))
+    elif args.cmd == "brick-export":
+        import brick_tools
+        print(json.dumps(brick_tools.export(args.spec, args.output_dir, args.texture, args.blocks), indent=2))
     elif args.cmd == "mesh-reshape":
         import mesh_reshape
         print(json.dumps(mesh_reshape.reshape(args.mesh, args.spec, args.output_dir, name=args.name), indent=2))
