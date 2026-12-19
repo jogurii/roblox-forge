@@ -166,13 +166,17 @@ composition, not detail budget:
 | | `--tiling` (default for props) | atlas (no flag) |
 |---|---|---|
 | Meshes per prop | one per colour (about 8 to 14) | one, plus `_glow` |
-| Texture | one 256 px `panel_overlay.png` for every prop | one baked atlas for the kit |
+| Texture | one 128 px panel tile per colour (`tiles/panel_<rrggbb>.png`), shared by the whole kit | one baked atlas for the kit |
 | Panels on big props | sharp at any size (the tile repeats) | blur once a panel gets under 24 px |
-| In Studio | `TextureID` = the overlay, `MeshPart.Color` = the piece colour | `TextureID` = the atlas |
+| In Studio | `TextureID` = the piece's tile | `TextureID` = the atlas |
 
-- Tiling suits anything larger than a crate and any kit that keeps growing. The overlay is dark seams on a
-  transparent background, so the colour shows through; one upload serves every prop in the game. Pieces
-  without panels (`_plain`) take only `Color`.
+- Tiling suits anything larger than a crate and any kit that keeps growing. The example kit needs 8 tiles in
+  all, and a new prop in the same palette needs no new upload. Pieces without panels (`_plain`) take only
+  `Color`.
+- Checked in Studio: UVs beyond 0 to 1 repeat on a MeshPart, and an opaque tile gives crisp panels in the
+  right colour. A texture on a MeshPart shows its own RGB and ignores `MeshPart.Color`, so one shared
+  transparent overlay does not work. A SurfaceAppearance (Overlay alpha or `Color` tint) would allow one
+  shared texture, but it made script-built test meshes vanish; try it again only on uploaded meshes.
 - Atlas suits a handful of small props: one mesh each, but `kit.json` reports `px_per_panel_min` and warns
   under 24 px. A shipped game's nature set (20-stud trees) got 8 px per panel at 1024 in one atlas.
 - Glow parts (`emit` 0.25 or more) become `<Prop>_glow.glb`, a Neon MeshPart in the colour `kit.json` gives.
@@ -186,5 +190,3 @@ composition, not detail budget:
   `generate_procedural_model` instead, so they stretch without new meshes.
 - In Studio: RenderFidelity Automatic, CollisionFidelity Box; for small clutter also CanCollide, CanTouch,
   CanQuery and CastShadow off. Check `kit_lineup.png` (props next to a 5-stud player) before uploading.
-- Not yet confirmed in Studio: that UVs beyond 0 to 1 repeat on a MeshPart and that `Color` shows through the
-  overlay's transparent pixels. Test one piece before importing a whole kit.

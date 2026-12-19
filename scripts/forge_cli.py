@@ -233,7 +233,7 @@ def main(argv: list[str] | None = None) -> int:
     p_bk.add_argument("--name", default="Kit")
     p_bk.add_argument("--texture", type=int, default=1024)
     p_bk.add_argument("--bevel", action="store_true", help="keep box edge bevels (hero props seen up close)")
-    p_bk.add_argument("--tiling", action="store_true", help="one mesh per colour repeating one panel overlay; sharp at any size")
+    p_bk.add_argument("--tiling", action="store_true", help="one mesh per colour repeating a small panel tile per colour; sharp at any size")
     p_bk.add_argument("--blocks", default=None)
 
     p_mr = sub.add_parser("mesh-reshape", help="Scale parts (head, muzzle) by box regions and lower triangles with a texture rebake")

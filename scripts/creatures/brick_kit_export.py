@@ -8,9 +8,9 @@ dropped and studs are 8-sided; box bevels are off unless --bevel or the spec say
 Writes <Kit>.png, kit.json (triangles, size in studs, glow colour per prop) and kit_lineup.png (all props
 with the baked texture next to a 5-stud player).
 --tiling: no baked atlas. Each prop becomes one mesh per colour (<Prop>/<Prop>_<colour>.glb) whose UVs repeat
-the panel tile, so panels stay sharp at any prop size. Every panelled mesh uses the same panel_overlay.png
-(dark seams on a transparent background) as TextureID, and MeshPart.Color gives the colour through the
-transparent parts. kit.json lists each piece with its colour and whether it takes the overlay.
+the panel tile, so panels stay sharp at any prop size. Each colour gets one small opaque panel tile
+(tiles/panel_<rrggbb>.png, 128 px) used as TextureID by every piece of that colour across the kit.
+kit.json lists each piece with its colour and tile.
 """
 import argparse
 import glob
@@ -138,16 +138,31 @@ for path in paths:
                   "size": [round(v, 2) for v in (hi - lo)]})
 
 def tiling_export():
+    # Studio check (2026-12-19): a MeshPart texture shows its own RGB and ignores MeshPart.Color, and a
+    # SurfaceAppearance hid script-built meshes, so each colour gets its own small opaque panel tile.
     import numpy as np
     tile = np.array(ns["tile"], dtype=np.float32)
-    ov = np.zeros((tile.shape[0], tile.shape[1], 4), np.float32)
-    ov[..., 3] = np.clip(1.0 - tile, 0, 1) * 1.15
-    img = bpy.data.images.new("panel_overlay", tile.shape[1], tile.shape[0], alpha=True)
-    img.pixels = ov.ravel().tolist()
-    img.filepath_raw = os.path.join(out_dir, "panel_overlay.png")
-    img.file_format = "PNG"
-    img.save()
-    report = {"mode": "tiling", "overlay": "panel_overlay.png", "props": {}}
+    step = max(1, tile.shape[0] // 128)
+    tile = tile[::step, ::step]
+    os.makedirs(os.path.join(out_dir, "tiles"), exist_ok=True)
+    tiles = {}
+
+    def tile_for(col):
+        key = "".join(f"{int(round(c * 255)):02x}" for c in col[:3])
+        if key not in tiles:
+            px = np.ones((tile.shape[0], tile.shape[1], 4), np.float32)
+            for k in range(3):
+                px[..., k] = np.clip(col[k] * tile, 0, 1)
+            img = bpy.data.images.new("panel_" + key, tile.shape[1], tile.shape[0], alpha=False)
+            img.colorspace_settings.name = "Non-Color"
+            img.pixels = px[::-1].ravel().tolist()
+            img.filepath_raw = os.path.join(out_dir, "tiles", f"panel_{key}.png")
+            img.file_format = "PNG"
+            img.save()
+            tiles[key] = f"tiles/panel_{key}.png"
+        return tiles[key]
+
+    report = {"mode": "tiling", "props": {}}
     for p in props:
         os.makedirs(os.path.join(out_dir, p["name"]), exist_ok=True)
         entry = {"size_studs": p["size"], "buried_faces_removed": p["buried"], "pieces": []}
@@ -157,7 +172,7 @@ def tiling_export():
                 poly.use_smooth = False
             pc["tris"] = sum(len(q.vertices) - 2 for q in me.polygons)
             entry["pieces"].append({"file": f'{p["name"]}/{pc["file"]}.glb', "color": [round(v, 3) for v in pc["color"]],
-                                    "TextureID": "panel_overlay" if pc["panels"] else None, "tris": pc["tris"]})
+                                    "TextureID": tile_for(pc["color"]) if pc["panels"] else None, "tris": pc["tris"]})
             bpy.ops.object.select_all(action="DESELECT")
             pc["ob"].select_set(True)
             bpy.ops.export_scene.gltf(filepath=os.path.join(out_dir, p["name"], pc["file"] + ".glb"),
@@ -176,8 +191,9 @@ def tiling_export():
         report["props"][p["name"]] = entry
     tris = [v["tris"] + v.get("glow", {}).get("tris", 0) for v in report["props"].values()]
     report["tris_total"], report["tris_max"] = sum(tris), max(tris)
-    report["studio"] = {"TextureID": "upload panel_overlay.png once; set it on every piece with TextureID, "
-                                     "and MeshPart.Color to the piece colour",
+    report["tiles"] = sorted(tiles.values())
+    report["studio"] = {"TextureID": "upload each tiles/panel_<colour>.png once and set it on every piece that "
+                                     "names it; pieces without TextureID take MeshPart.Color only",
                         "RenderFidelity": "Automatic", "CollisionFidelity": "Box",
                         "small clutter": "CanCollide/CanTouch/CanQuery false, CastShadow false"}
     json.dump(report, open(os.path.join(out_dir, "kit.json"), "w"), indent=1)
@@ -325,7 +341,7 @@ scene.render.filepath = os.path.join(out_dir, "kit_lineup.png")
 bpy.ops.render.render(write_still=True)
 print("KIT_EXPORT_JSON", json.dumps({"props": {k: v["tris"] + v.get("glow", {}).get("tris", 0)
                                                for k, v in report["props"].items()},
-                                     "tris_total": report["tris_total"], "texture": report.get("texture", report.get("overlay")),
+                                     "tris_total": report["tris_total"], "texture": report.get("texture", report.get("tiles")),
                                      "mode": report.get("mode", "atlas"),
                                      "meshes": {k: v.get("meshes", 1 + bool(v.get("glow")))
                                                 for k, v in report["props"].items()},

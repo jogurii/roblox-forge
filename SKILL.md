@@ -180,7 +180,7 @@ ladder: design them as part lists and build them from Parts with `scripts/creatu
 voxelising them gives blobs. Hero creatures matched to a turnaround sheet use `creatures/brick_builder.py` (volume
 helpers and an expression system with presets or free parameters), then `brick-render`, `brick-compare` and
 `brick-export` (one mesh per rig group; `--lite --no-bevel` for creatures shown in numbers). Props and scenery for a brick game: `brick-kit --tiling`
-(meshes that repeat one shared panel texture), built at real size with turned pieces, shades and accents. Brick lettering for banners/stickers: `forge_cli.py brick-word "THROW!" out_dir --style chunky|stacked`.
+(meshes that repeat a small panel tile per colour), built at real size with turned pieces, shades and accents. Brick lettering for banners/stickers: `forge_cli.py brick-word "THROW!" out_dir --style chunky|stacked`.
 Uploads: images go up as type `Image` (the id is the real Image id); `--ids-file` records `name | image id | source`.
 
 ```powershell
