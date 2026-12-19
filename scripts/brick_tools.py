@@ -3,11 +3,13 @@
     python forge_cli.py brick-render  kitsune.json renders/ --views front,left,back,q34
     python forge_cli.py brick-compare sheet_views/ renders/ compare.png
     python forge_cli.py brick-export  kitsune.json mesh/ --texture 1024 --lite
+    python forge_cli.py brick-kit     props/ kit_out/ --name TownKit
 
 brick-render: orthographic front/left/back/top plus a 3/4 view with the block_creature.py look.
 brick-compare: sheet and model at equal height with a silhouette overlay (red = sheet only, blue = model only).
 brick-export: one textured mesh per rig group (head, each leg, each tail...), panels and colours baked into four
 textures, pivots.json for the Motor6D joints. About 20 MeshParts instead of hundreds of Parts.
+brick-kit: a folder of static prop specs, one mesh each, all sharing one baked texture.
 Pass --blocks to use a project's own block_creature.py instead of this skill's copy.
 Self-check: each command prints JSON; brick-export also writes mesh_front/mesh_left/mesh_q34.png of the baked
 meshes, which should look like the brick-render views.
@@ -79,4 +81,26 @@ def export(spec: str, out_dir: str, texture: int = 1024, blocks: Optional[str] =
         res["out_dir"] = str(out)
         if res.get("tris_max", 0) > 20000:
             res["warning"] = "one mesh is over 20k triangles; split that group or lower bevels"
+    return res
+
+
+def kit(specs: List[str], out_dir: str, name: str = "Kit", texture: int = 1024, bevel: bool = False,
+        blocks: Optional[str] = None, timeout: float = 2400.0) -> Dict[str, Any]:
+    paths = [str(Path(p).resolve()) for p in specs]
+    missing = [p for p in paths if not Path(p).exists()]
+    if missing:
+        return {"ok": False, "error": f"not found: {missing}"}
+    out = Path(out_dir).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    args = [str(out)] + paths + ["--name", name, "--texture", str(texture)] + (["--bevel"] if bevel else [])
+    args += ["--blocks", str(Path(blocks).resolve())] if blocks else []
+    res = _run_bpy("brick_kit_export.py", args, "KIT_EXPORT_JSON", out, timeout)
+    if res.get("ok"):
+        res["out_dir"] = str(out)
+        if res.get("px_per_panel_min", 99) < 24:
+            res["texture_warning"] = ("panels get fewer than 24 px: raise --texture or split the kit "
+                                      "into two textures")
+        heavy = [k for k, v in res["props"].items() if v > 2500]
+        if heavy:
+            res["warning"] = f"over 2,500 triangles: {heavy}; split them or drop detail"
     return res

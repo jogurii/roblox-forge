@@ -227,6 +227,14 @@ def main(argv: list[str] | None = None) -> int:
     p_be.add_argument("--lite", action="store_true", help="drop faces buried inside other boxes, 8-sided studs")
     p_be.add_argument("--no-bevel", action="store_true", help="sharp box edges, about 3/4 fewer triangles")
 
+    p_bk = sub.add_parser("brick-kit", help="Static brick prop specs to one mesh each sharing one baked texture")
+    p_bk.add_argument("specs", nargs="+", help="prop spec files or folders of them")
+    p_bk.add_argument("output_dir")
+    p_bk.add_argument("--name", default="Kit")
+    p_bk.add_argument("--texture", type=int, default=1024)
+    p_bk.add_argument("--bevel", action="store_true", help="keep box edge bevels (hero props seen up close)")
+    p_bk.add_argument("--blocks", default=None)
+
     p_mr = sub.add_parser("mesh-reshape", help="Scale parts (head, muzzle) by box regions and lower triangles with a texture rebake")
     p_mr.add_argument("mesh")
     p_mr.add_argument("spec", help="JSON: regions[] {center, half, scale, pivot, core}, tris, symmetric")
@@ -535,6 +543,9 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "brick-export":
         import brick_tools
         print(json.dumps(brick_tools.export(args.spec, args.output_dir, args.texture, args.blocks, args.lite, args.no_bevel), indent=2))
+    elif args.cmd == "brick-kit":
+        import brick_tools
+        print(json.dumps(brick_tools.kit(args.specs, args.output_dir, args.name, args.texture, args.bevel, args.blocks), indent=2))
     elif args.cmd == "mesh-reshape":
         import mesh_reshape
         print(json.dumps(mesh_reshape.reshape(args.mesh, args.spec, args.output_dir, name=args.name), indent=2))

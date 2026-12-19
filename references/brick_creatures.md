@@ -141,3 +141,28 @@ python scripts/forge_cli.py brick-export kitsune.json mesh/                  # o
   and CanQuery off; one invisible root box handles collision. `report.json` lists these under `studio`.
 - `--blocks <path>` uses a project's own `block_creature.py` when it has drifted from the skill's copy.
 
+## Props and scenery kits (`brick-kit`)
+Static props in a brick game use the same spec format and builder, so they match the creatures. Worked example:
+`creatures/examples/brick_props.py` writes a crate, lantern, fence piece, rock and tree on one palette.
+
+```powershell
+python scripts/creatures/examples/brick_props.py props/
+python scripts/forge_cli.py brick-kit props/ kit_out/ --name TownKit
+```
+- One mesh per prop (`<Prop>.glb`, pivot at the bottom centre) and one shared texture (`TownKit.png`) for the
+  whole kit. Upload the texture once and set it as `TextureID` on every prop, so the kit costs one texture's
+  memory, and copies of the same mesh can be drawn together.
+- Parts with `emit` of 0.25 or more go into `<Prop>_glow.glb`: make it a Neon MeshPart in the colour
+  `kit.json` gives.
+- Buried faces are dropped and studs are 8-sided. Box bevels are off unless `--bevel` or the spec sets
+  `"bevel": true` (hero pieces seen up close). The example kit is 916 triangles for all five props.
+- Budgets: small clutter 100 to 400 triangles, normal props up to about 1,000, landmarks up to 2,500
+  (`brick-kit` warns above that).
+- `kit.json` reports `px_per_stud` and the smallest panel size in pixels. Below 24 px a panel blurs: raise
+  `--texture` (Roblox shows at most 1024) or split the kit into two textures. The example gets 31 px per panel.
+- Keep one-box floors, walls and platforms as Parts with the panel MaterialVariant; a mesh gains nothing there.
+- Props whose length changes (fences of any length, stairs, bridges) can be built with Studio's
+  `generate_procedural_model` instead, so they stretch without new meshes.
+- In Studio: RenderFidelity Automatic, CollisionFidelity Box; for small clutter also CanCollide, CanTouch,
+  CanQuery and CastShadow off. Check `kit_lineup.png` (props next to a 5-stud player) before uploading.
+

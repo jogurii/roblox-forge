@@ -37,58 +37,15 @@ src = open(tool, encoding="utf-8").read()
 sys.argv = ["block_creature.py", spec_path, out_dir]
 ns = {"__name__": "block_creature_head"}
 exec(compile(src.split("# ---------- scene ----------")[0], tool, "exec"), ns)
-bpy, Vector, Euler, specs = ns["bpy"], ns["Vector"], ns["Euler"], ns["specs"]
+bpy, Vector, specs = ns["bpy"], ns["Vector"], ns["specs"]
+sys.path.insert(0, HERE)
+from brick_lite import drop_buried_faces, lite_studs  # noqa: E402
 spec = specs[0]
 scene = bpy.context.scene
 name = spec["name"]
 tu = spec.get("tile", 2.0)
 
 N_MAT_ARGS = len(inspect.signature(ns["material"]).parameters)
-
-def lite_studs(pos, size, rot, mat, tu, scale):
-    nx, ny = max(1, round(size[0] / tu)), max(1, round(size[1] / tu))
-    E = Euler([math.radians(r) for r in rot])
-    R = E.to_matrix()
-    for i in range(nx):
-        for j in range(ny):
-            local = Vector((-size[0] / 2 + (i + 0.5) * size[0] / nx, -size[1] / 2 + (j + 0.5) * size[1] / ny,
-                            size[2] / 2 + 0.1 * tu)) * scale
-            bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.3 * tu * scale, depth=0.2 * tu * scale,
-                                                location=Vector(pos) + R @ local, rotation=E)
-            bpy.context.active_object.data.materials.append(mat)
-
-
-def drop_buried_faces(objs):
-    """Delete faces whose every vertex lies inside one box occluder of the same group (not the face's own box)."""
-    import bmesh
-    import numpy as np
-    occ = [(o, np.array(o["occ"]) - 1e-3, np.array(o.matrix_world.inverted())) for o in objs if "occ" in o]
-    removed = 0
-    for o in objs:
-        me = o.data
-        n = len(me.vertices)
-        if not n or not me.polygons:
-            continue
-        co = np.empty(n * 3); me.vertices.foreach_get("co", co)
-        w = np.array(o.matrix_world)
-        pts = np.c_[co.reshape(-1, 3), np.ones(n)] @ w.T
-        lv = np.empty(len(me.loops), int); me.loops.foreach_get("vertex_index", lv)
-        ls = np.empty(len(me.polygons), int); me.polygons.foreach_get("loop_start", ls)
-        hidden = np.zeros(len(me.polygons), bool)
-        for oc, half, inv in occ:
-            if oc is o:
-                continue
-            loc = (pts @ inv.T)[:, :3]
-            inside = (np.abs(loc) < half).all(axis=1)
-            if inside.any():
-                hidden |= np.minimum.reduceat(inside[lv].astype(np.int8), ls).astype(bool)
-        if hidden.any():
-            bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
-            bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.nonzero(hidden)[0]], context="FACES")
-            bm.to_mesh(me); bm.free()
-            removed += int(hidden.sum())
-    return removed
-
 
 # build like block_creature.build, but remember each object's rig group
 for p in spec["parts"]:
