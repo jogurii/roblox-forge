@@ -63,7 +63,10 @@ Claude: `sheet-split --names front left back three_quarter` (check `boxes.png`),
 the palette, `mesh-fit` with the same views folder (image-to-3D guesses proportions; this pulls them onto the
 drawing; `--views front,back` if the body comes out long and flat), `mesh-reshape` for parts inside the outline
 (read the sheet and the `--grid` render on the same grid; a cartoon head often needs 1.2 to 1.3 times the width)
-and to lower triangles for the sheet's facet size, and `mesh-paint` for tail and ear tips, ropes or straps, and any charm or badge (AI paint fades
+and to lower triangles for the sheet's facet size. For face markings, crop the sheet's front view at the
+face's box fractions, snap it to the palette, and lay it with a `mesh-paint` decal (alpha from the subject
+mask, edges faded): the drawn face replaces the painter's guess. Test tail or limb turns by the mean outline
+fit over front, side, back and 3/4, never by one view: on the kitsune every turn lowered the mean, and `mesh-paint` for tail and ear tips, ropes or straps, and any charm or badge (AI paint fades
 the back and invents lettering). Shows the sheet next to the model in front, side and back views rendered
 with light and flat shading: an unlit render looks like a sticker and hides how close the model is.
 
