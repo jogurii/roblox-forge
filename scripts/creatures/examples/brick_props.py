@@ -143,26 +143,13 @@ def rocks():
     return s
 
 
-def octagon(s, name, pos, width, height, color, turn=0.0, tiles=True, top=False):
-    """Eight-sided block: four width x 0.414 width bars at 0, 45, 90 and 135 degrees. The bars leave small notches
-    at the corners, hidden from the side; top=True fills them with two turned squares for a face seen from above."""
-    # every piece a hair taller than the last: tops in one plane z-fight in Roblox and render black here
-    for k, a in enumerate((0, 45, 90, 135)):
-        s.part(f"{name}_{k}", pos, (width, width * 0.414, height + 0.012 * k), color, rot=(0, 0, a + turn),
-               tiles=tiles and k % 2 == 0)
-    if top:
-        for k, a in enumerate((22.5, 67.5)):
-            s.part(f"{name}_fill{k}", pos, (width * 0.765, width * 0.765, height + 0.012 * (4 + k)), color,
-                   rot=(0, 0, a + turn), tiles=False)
-
-
 def barrel():
     s = spec("Barrel", 3.3, "Eight-sided barrel with iron hoops and a studded lid, a tipped bucket beside it.")
     for i, (z, h, w) in enumerate(((0.55, 1.1, 2.0), (1.55, 0.9, 2.2), (2.5, 1.0, 2.0))):
-        octagon(s, f"Stave{i}", (0, 0, z), w, h, ("wood", "woodl", "wood")[i], turn=3)
+        s.octagon(f"Stave{i}", (0, 0, z), w, h, ("wood", "woodl", "wood")[i], turn=3)
     for i, (z, w) in enumerate(((0.35, 2.08), (1.55, 2.3), (2.75, 2.08))):
-        octagon(s, f"Hoop{i}", (0, 0, z), w, 0.2, "iron", turn=3, tiles=False)
-    octagon(s, "Lid", (0, 0, 3.05), 1.7, 0.14, "woodd", turn=3, tiles=False, top=True)
+        s.octagon(f"Hoop{i}", (0, 0, z), w, 0.2, "iron", turn=3, tiles=False)
+    s.octagon("Lid", (0, 0, 3.05), 1.7, 0.14, "woodd", turn=3, tiles=False, top=True)
     s.part("LidCap", (0, 0, 3.17), (0.9, 0.9, 0.12), "wood", studs=True, tiles=False)
     s.part("Tap", (0, -0.98, 0.9), (0.22, 0.3, 0.22), "ironl", tiles=False)
     s.part("Bucket", (1.75, -0.6, 0.45), (0.9, 1.0, 0.9), "woodl", rot=(70, 0, 25))

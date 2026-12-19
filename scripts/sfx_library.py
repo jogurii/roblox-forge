@@ -7,7 +7,7 @@ Usage:
   python forge_cli.py sfx-library index  <library-folder>
   python forge_cli.py sfx-library search <library-folder> "cartoon pop" "coin" --max-dur 3
   python forge_cli.py sfx-library pick   <library-folder> assets/sfx/audition-lib "cartoon" "ui" --max-dur 3 --kind ui
-Self-check: python sfx_library.py --selftest
+Self-check: python sfx_library.py --self-test
 """
 from __future__ import annotations
 
@@ -133,5 +133,5 @@ def _selftest() -> None:
 
 
 if __name__ == "__main__":
-    if "--selftest" in sys.argv:
+    if {"--self-test", "--selftest"} & set(sys.argv):
         _selftest()

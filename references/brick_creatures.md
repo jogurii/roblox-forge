@@ -161,6 +161,11 @@ composition, not detail budget:
 - **Small accents**: moss with studs, pebbles, a grass tuft, flowers, rope, a vine.
 - `report()` lists `coplanar_faces`: blocks whose faces lie in one plane, face the same way and overlap.
   They z-fight in Roblox and render as black patches. Shorten one, or make it a hair taller (0.01).
+- `report()` `size_units` is the true box extent (rotated corners), so read sizes straight against the player.
+- Round things (barrels, lily pads, buoys) use `s.octagon(name, pos, width, height, color, top=True)`; the builder
+  has no cylinder shape.
+- Parts named `Preview...` show context on the board (the water around a shore piece) and are left out of the
+  `brick-kit` meshes.
 
 ### Two export modes
 | | `--tiling` (default for props) | atlas (no flag) |

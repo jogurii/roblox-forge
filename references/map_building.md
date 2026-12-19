@@ -113,6 +113,24 @@ A map built from hundreds of blocks z-fights in places nobody placed by hand. Ru
   road into the square, not into the ramp (a direct bend becomes a hairpin). Keep every joint under ~9°.
 - Walking-time tests (spawn to goal in N seconds) pin road shapes: change curves on a board first.
 
+## 8a. Brick-Style Water Players Can Swim In
+
+Studded Part plates give the toy look, but Parts don't let a player swim. Keep the plates as decoration and put
+invisible Terrain water under them:
+- Fill `Enum.Material.Water` with `Terrain:FillBlock` from about y -16 up to just under the plate tops (-0.1),
+  under every sea and enclosed-pool cell, plus the open sea out to the map edge. Merge cells into rectangles first.
+  One FillBlock per rectangle, with `task.wait()` every ~200.
+- Hide it: `WaterTransparency = 1`, `WaterReflectance = 0`, `WaterWaveSize = 0`, `WaterWaveSpeed = 0`.
+- Make the old solid sea Part `CanCollide = false` (keep `CanQuery` if scripts raycast for it by name).
+- The solid sea Part was often the only floor under the island. Thin beach sand over nothing lets a swimmer slip
+  under it and fall out of the map. Put invisible, solid floor blocks under every land cell (top = water level).
+- Swimmers can't climb a vertical edge. Two invisible steps in the first two water rows (about -1.0 and -2.2)
+  let them stand up and walk out.
+- Test in Play: swim out, swim back, walk onto the beach, and do the same in each enclosed pool. With
+  StreamingEnabled, Terrain streams too, so a client teleport right after Play starts can drop through water
+  that hasn't loaded. Call `Player:RequestStreamAroundAsync` or wait before the test.
+- Water that is only knee deep (lagoons, rivers on a 1-stud bed) can't be swum in; deepen the bed if it should be.
+
 ## 9. Map Review Walk (before calling any map change done)
 
 - Walk the whole map, not only what changed: ~14 fixed spots at player eye height (arrival, each zone,

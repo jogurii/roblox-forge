@@ -5,7 +5,7 @@ Every generated take goes through `clean_wav` (mono, trim silence, cap length, f
 peak-normalise) and `quality_flags` (silent / clipped / too short). `build_audition_page`
 writes an index.html where the owner plays every take and marks Keep / Maybe / No.
 
-Self-check: python sfx_post.py --selftest
+Self-check: python sfx_post.py --self-test
 """
 from __future__ import annotations
 
@@ -235,5 +235,5 @@ def _selftest() -> None:
 
 
 if __name__ == "__main__":
-    if "--selftest" in sys.argv:
+    if {"--self-test", "--selftest"} & set(sys.argv):
         _selftest()

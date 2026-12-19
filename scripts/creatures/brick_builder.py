@@ -221,6 +221,18 @@ class Spec:
         self.part(name + "Flick", (cx + w * 0.68, fy - 0.08, cz + h * 0.5), (w * 0.5, 0.14, h * 0.13), col["flick"],
                   rot=[0, slant - 34, 0], **k)
 
+    def octagon(self, name, pos, width, height, color, turn=0.0, tiles=True, top=False, **kw):
+        """Eight-sided block for round things (barrels, pads, buoys): four width x 0.414 width bars at 0, 45, 90 and
+        135 degrees. top=True fills the corner notches with two turned squares for a face seen from above. Each piece
+        is a hair taller than the last, because tops in one plane z-fight in Roblox and render black."""
+        for k, a in enumerate((0, 45, 90, 135)):
+            self.part(f"{name}_{k}", pos, (width, width * 0.414, height + 0.012 * k), color, rot=(0, 0, a + turn),
+                      tiles=tiles and k % 2 == 0, **kw)
+        if top:
+            for k, a in enumerate((22.5, 67.5)):
+                self.part(f"{name}_fill{k}", pos, (width * 0.765, width * 0.765, height + 0.012 * (4 + k)), color,
+                          rot=(0, 0, a + turn), tiles=False, **kw)
+
     def sided(self, name, side, pos, size, color, rot=(0, 0, 0), **kw):
         """side 'R' = +x as given, 'L' = mirrored copy only, 'both' = mirrored pair."""
         if side == "both":
@@ -355,10 +367,18 @@ class Spec:
     def bounds(self):
         lo, hi = [1e9] * 3, [-1e9] * 3
         for p in self.parts:
-            r = max(p["size"]) / 2
-            for xs in ([p["pos"]] + ([[-p["pos"][0], p["pos"][1], p["pos"][2]]] if p.get("mirror") else [])):
-                for i in range(3):
-                    lo[i], hi[i] = min(lo[i], xs[i] - r), max(hi[i], xs[i] + r)
+            R = euler_to_mat(p.get("rot") or (0, 0, 0))
+            hx, hy, hz = [v / 2 for v in p["size"]]
+            for sx in (-1, 1):
+                for sy in (-1, 1):
+                    for sz in (-1, 1):
+                        c = mat_vec(R, (sx * hx, sy * hy, sz * hz))
+                        pts = [(p["pos"][0] + c[0], p["pos"][1] + c[1], p["pos"][2] + c[2])]
+                        if p.get("mirror"):
+                            pts.append((-pts[0][0], pts[0][1], pts[0][2]))
+                        for q in pts:
+                            for i in range(3):
+                                lo[i], hi[i] = min(lo[i], q[i]), max(hi[i], q[i])
         return lo, hi
 
     def coplanar_faces(self, tol=0.004, min_area=0.05):
@@ -465,6 +485,9 @@ if __name__ == "__main__":
     t.part("C", (5, 0, 1), (2, 2, 1.2), "a")
     t.part("D", (0, 0, 2.0), (1, 1, 1), "a")
     assert t.coplanar_faces() == ["A / B"], t.coplanar_faces()
+    b = Spec("Bounds", 2, 2, tile=1.0, colors={"a": [1, 1, 1]})
+    b.part("Log", (0, 0, 0.55), (5.5, 1.1, 1.1), "a", rot=(0, 0, 90))
+    assert b.report()["size_units"] == [1.1, 5.5, 1.1], b.report()["size_units"]
     t = Spec("Rails", 4, 2, colors={"a": [1, 1, 1]})
     t.part("RailA", (-1.8, -0.36, 1), (3.9, 0.2, 0.4), "a")
     t.part("RailB", (1.8, -0.36, 1), (3.9, 0.2, 0.4), "a")

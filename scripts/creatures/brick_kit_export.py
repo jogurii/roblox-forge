@@ -53,6 +53,8 @@ def build_prop(spec):
     bevel = a.bevel or spec.get("bevel", False)
     body, glow, glow_col = [], [], None
     for p in spec["parts"]:
+        if p["name"].startswith("Preview"):
+            continue  # board-only context such as the water around a shore piece; renders show it, the game mesh does not
         c = spec["colors"][p["color"]] if isinstance(p["color"], str) else p["color"]
         tiles, emit = p.get("tiles", True), p.get("emit", 0)
         mat = ns["material"](c, tiles, emit)

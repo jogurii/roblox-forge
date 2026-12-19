@@ -8,7 +8,7 @@ snaps to whole bars and the crossfade is short (default 40 ms) so the beat stays
 
 Usage: python forge_cli.py sfx-loop src.wav out.wav --length 24 --xfade 1.5 [--start 5] [--preview]
        python forge_cli.py sfx-loop music.wav loop.wav --bpm 110 --bars 8 [--start 0.5] [--preview]
-Self-check: python sfx_loop.py --selftest
+Self-check: python sfx_loop.py --self-test
 """
 from __future__ import annotations
 
@@ -161,5 +161,5 @@ def _selftest() -> None:
 
 
 if __name__ == "__main__":
-    if "--selftest" in sys.argv:
+    if {"--self-test", "--selftest"} & set(sys.argv):
         _selftest()

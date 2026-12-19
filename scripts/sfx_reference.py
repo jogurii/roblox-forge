@@ -7,7 +7,7 @@ strongest events as short .wav snippets plus a listening page, so the owner can 
 and not music or voice. Music and commentary bleed into gameplay clips: treat the numbers as rough targets.
 
 Usage:  python forge_cli.py sfx-reference clip.mp4 assets/sfx/reference/<name> [--start 0 --end 360 --top 40]
-Self-check: python sfx_reference.py --selftest
+Self-check: python sfx_reference.py --self-test
 """
 from __future__ import annotations
 
@@ -108,5 +108,5 @@ def _selftest() -> None:
 
 
 if __name__ == "__main__":
-    if "--selftest" in sys.argv:
+    if {"--self-test", "--selftest"} & set(sys.argv):
         _selftest()

@@ -15,7 +15,7 @@ Usage:
   python forge_cli.py voice-babble "Hey, you made it!" out.wav --f0 520 [--speed 1.15 --density 2.2 --seed 3]
   python forge_cli.py voice-toonify in.wav out.wav [--pitch 1.33 --tempo 1.08]
   python forge_cli.py voice-lines lines.json characters.json out_dir [--takes 2]
-Self-check: python voice_forge.py --selftest
+Self-check: python voice_forge.py --self-test
 Notes: F5-TTS weights are non-commercial (tests only). Never clone a real person's voice without consent; build
 reference voices from Chatterbox output + toonify, or from a consenting voice actor.
 """
@@ -185,5 +185,5 @@ def _selftest() -> None:
 
 
 if __name__ == "__main__":
-    if "--selftest" in sys.argv:
+    if {"--self-test", "--selftest"} & set(sys.argv):
         _selftest()

@@ -14,7 +14,7 @@ Board (JSON): {"moments": [{"id": "01_button_click", "kind": "ui", "takes": [{"f
 
 Usage: python forge_cli.py sfx-layer recipe.json out.wav [--base DIR]
        python forge_cli.py sfx-board board.json out_dir [--base DIR]
-Self-check: python sfx_layer.py --selftest
+Self-check: python sfx_layer.py --self-test
 """
 from __future__ import annotations
 
@@ -171,5 +171,5 @@ def _selftest() -> None:
 
 
 if __name__ == "__main__":
-    if "--selftest" in sys.argv:
+    if {"--self-test", "--selftest"} & set(sys.argv):
         _selftest()

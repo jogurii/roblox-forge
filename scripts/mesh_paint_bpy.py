@@ -88,12 +88,28 @@ def frac(f, mn, mx):
 
 
 def chain_copies(c, mn, mx):
+    """Same copies as rig_chains_bpy.chain_copies: fan around the start point, then an optional mirror. The mirror is
+    across the mesh's centre in x (rig-chains mirrors across x = 0; rig-mesh output is centred, so they agree)."""
     a, b = frac(c["from"], mn, mx), frac(c["to"], mn, mx)
-    out = [(c["name"], a, b)]
+    fan = int(c.get("fan", 1))
+    spread = math.radians(float(c.get("spread", 0)))
+    axis = {"x": 0, "y": 1, "z": 2}[c.get("fan_axis", "y")]
+    copies = []
+    for j in range(fan):
+        ang = 0.0 if fan == 1 else -spread / 2 + spread * j / (fan - 1)
+        R = np.eye(3)
+        i, k = [n for n in range(3) if n != axis]
+        ca, sa = math.cos(ang), math.sin(ang)
+        R[i, i], R[i, k], R[k, i], R[k, k] = ca, (sa if axis == 1 else -sa), (-sa if axis == 1 else sa), ca
+        copies.append((c["name"] + (str(j + 1) if fan > 1 else ""), a, a + R @ (b - a)))
     if c.get("mirror"):
-        out = [(c["name"] + "_L", a, b),
-               (c["name"] + "_R", a * [-1, 1, 1] + [mn[0] + mx[0], 0, 0], b * [-1, 1, 1] + [mn[0] + mx[0], 0, 0])]
-    return out
+        cx = mn[0] + mx[0]
+        out = []
+        for nm, s0, e0 in copies:
+            out.append((nm + "_L", s0, e0))
+            out.append((nm + "_R", s0 * [-1, 1, 1] + [cx, 0, 0], e0 * [-1, 1, 1] + [cx, 0, 0]))
+        copies = out
+    return copies
 
 
 def paint_tips(px, pos, idx, chains, mn, mx, report):
