@@ -25,6 +25,20 @@ measurable frame-time change.
 - **Weather hooks:** one wind-strength value the weather system can raise (windy, storm gusts in waves) or
   lower; rain can droop grass slightly.
 
+## Cutscene camera and creature rigs
+
+- **Cutscene camera:** never a straight two-point tween. Drive the camera from a rig part (animated in Moon
+  Animator, exported from Blender, or a spline in Luau) with `CameraType = Scriptable` on `RenderStepped`. Animate
+  `FieldOfView` with it, and pass position and shake through a spring so the camera has weight. Run cutscenes in a
+  LocalScript, time sound and effects to markers, and always hand back `CameraType = Custom` plus `CameraSubject`
+  on finish, on skip and on respawn.
+- **Procedural life on a rig:** breathing, leaning into turns, squash on landing and spring recoil go on top of
+  the keyframed animation. Write `Motor6D.Transform` in `RunService.PreSimulation`, multiplying onto the value the
+  Animator just set (the Animator writes it after `PreAnimation`, so earlier writes are overwritten).
+  `BindToSimulation` is for physics controllers and prediction, not for this.
+- **`IKControl`:** `LookAt` turns a creature's head toward the player; `Position` plants a big creature's feet on
+  uneven ground.
+
 ## Cost rules
 - Client only, never the server, no network traffic.
 - The engine pays roughly 2.3 µs per moved part per frame, so move fewer parts: per-kind ranges (grass and

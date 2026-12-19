@@ -94,6 +94,11 @@ Ultra-short clicks (< 50 ms) read lower on the 50 ms loudness window: that is ex
 Upload only picked files, after the owner OKs the upload (`forge_cli.py upload`), record ids in one registry
 (e.g. a `Sfx` module), and keep the licence/credit line next to each id. Add +-5 % pitch variance and repeat throttles
 in code (`roblox-audio`).
+- **Layered one-shots on the Audio API:** for a click or catch, three `AudioPlayer` stems (transient, body, short
+  tail) into one shared `AudioEqualizer` (cut muddy 300 to 500 Hz) and one `AudioPitchShifter` with a random
+  0.96 to 1.04 per trigger, then an `AudioFader`. World sounds go out through an `AudioEmitter`; turn on
+  `SoundService.AcousticSimulationEnabled` for occlusion, diffraction and reverb from the map. Keep UI and reward
+  chimes in one key with tails of 250 ms or less.
 - **Smooth BGM entry & 3-mode mix balance:** Never jump-start continuous `-15 LUFS` BGM at full volume mid-beat on first tap. Fade in over `1.5-2.0 s` (ideally with a low-pass sweep opening from `~400 Hz -> 18 kHz` bridged by a short welcome chime). Drop BGM roughly `-6 dB` when transitioning from Title/Main Menu into active Gameplay so short `150 ms` SFX (drop, bounce, merge, click) stay crisp in front, and mellow BGM further inside Pause/modal menus.
 
 ## Backlog (known gaps)

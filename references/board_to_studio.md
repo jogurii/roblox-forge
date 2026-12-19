@@ -39,6 +39,13 @@ matches the pick". These three steps close those gaps. Use them for every UI, ar
 
 Add project-specific pairs to the project's style profile when found.
 
+## 2b. Readability and portraits
+
+- Check text contrast in code with `Color3:GetContrastRatio` (4.5 or more for body text, WCAG); for text on a
+  changing background, `Color3:GetContrastingColor(dark, light)` picks the readable one.
+- `ViewportFrame` portraits fit the model's bounding box with padding, so ears and tails are never clipped.
+- Run every HUD icon through the same 2D recipe (outline, saturation) and match the 3D style of the game.
+
 ## 3. Builder brief, no-raw-Frame-art rule, and automated match gate
 - **Never build UI from a 1-line JSON summary alone.** Before writing Luau, run `scripts/board_vs_studio_check.py audit <boards_dir>` to verify every board's assets resolve (`missing=0`), then render and visually inspect the actual HTML board via `scripts/board_vs_studio_check.py render <board.html> <ref.png>`.
 - **No crude raw-`Frame` art:** Complex curved or illustrated UI shapes (scalloped awnings, pointed picket fences, swaying grass blades, starbursts, custom silhouettes) MUST be built either as crisp 2× PNG layers (via FigCraft / PhotoCraft / Pillow / SVG→PNG) or native 2026 Roblox vector/gradient primitives (`Path2D`, `UIGradient.Type` Radial/Conical, `UIShadow`, `StyleSheets`) — never crude stacked flat rectangles.

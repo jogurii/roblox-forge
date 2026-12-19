@@ -63,6 +63,12 @@ python <skill-dir>/scripts/forge_cli.py vfx-luau --out ./src/ReplicatedStorage/M
 
 ## 4. What Separates Good VFX from Top-1% Front-Page Parity
 
+0. **Clients make the effects.** The server fires one light `RemoteEvent` (effect id, CFrame, scale, variant); each
+   client spawns, pools and culls the effect itself. Never create particles on the server. Pool effects that fire
+   often (coin arcs, aura ticks, rapid hits) so phones don't stall on garbage collection. Pair flipbooks with small
+   mesh pieces (shockwave rings, brick debris, slashes) on eased scale and transparency, plus `Beam`/`Trail`
+   ribbons that fade with a `NumberSequence`.
+
 1. **Lighting & Post-Processing Calibration:** Tune `Lighting.Brightness`, `BloomEffect`, `ColorCorrectionEffect`, and `Atmosphere` inside your actual game map before judging particle brightness.
 2. **`PreloadAsync` & Flipbook Resolution:** Keep flipbooks at `512–1024px`, limit overlapping translucent layers (`Overdraw`) on phones, and call `ContentProvider:PreloadAsync` on skill/aura textures during load.
 3. **Art-Directed Flipbooks:** For hand-painted ink slashes or bespoke elemental spirits, get frames from the user or a connected image tool ([asset_sourcing.md](asset_sourcing.md) "2D art") and pack with `forge_cli.py flipbook --remove-bg`. Otherwise use the procedural `vfx-flipbook` presets.
