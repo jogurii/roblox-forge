@@ -60,7 +60,8 @@ Claude: `sheet-split --names front left back three_quarter` (check `boxes.png`),
 `views-to-3d` (local Hunyuan3D-2mv, free; check the `_input_` cut-outs) or a paid image-to-3D, then `mesh-clean` with the budget and colour count
 (`--views-dir` with the split views when the generator gave shape only, as local Hunyuan3D-2mini/2mv do),
 `--symmetry none` when the body plan says `asymmetric`. Then `ai-paint` on that mesh with the front view and
-the palette, and `mesh-paint` for tail and ear tips, ropes or straps, and any charm or badge (AI paint fades
+the palette, `mesh-fit` with the same views folder (image-to-3D guesses proportions; this pulls them onto the
+drawing), and `mesh-paint` for tail and ear tips, ropes or straps, and any charm or badge (AI paint fades
 the back and invents lettering). Shows the sheet next to the model in front, side and back views rendered
 with light and flat shading: an unlit render looks like a sticker and hides how close the model is.
 
