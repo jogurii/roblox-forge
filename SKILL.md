@@ -23,7 +23,7 @@ improvising engine rules. When forge's summaries and a domain skill disagree, th
   before editing. Follow `roblox-studio-workflow` for how to edit and prove changes.
 - **CLI:** `python <skill-dir>/scripts/forge_cli.py doctor` on a new device. Use the Python that has
   `requirements.txt` installed and **no `-I` flag** (isolated mode hides the packages). Every command
-  prints JSON: read it. All 42 commands and their arguments: [references/cli_commands.md](references/cli_commands.md).
+  prints JSON: read it. All 43 commands and their arguments: [references/cli_commands.md](references/cli_commands.md).
 - **ComfyUI Local Visual Hub (`D:\ComfyUI`):** for 2D thumbnails, Reveal Card art, VFX textures, upscaling (`4x-UltraSharp`), and local video gen, use `python <skill-dir>/scripts/comfy_bridge.py status|run <workflow.json> --out <dir> --prompt "..."` (auto-unloads VRAM after every job so it never collides with `E:\RobloxForge_AI` or `kinearc`). Templates live in `D:\ComfyUI\workflows\roblox_forge\` and `D:\ComfyUI\workflows\kinearc\`.
 - **Blender:** not needed. The CLI runs Blender headless for rigging, decimation, FBX export and 3D icon
   renders. Use `blender-mcp` only for hand edits in a live Blender window.
@@ -161,8 +161,9 @@ Run it stage by stage with the prompt pack in
 approved sheet decides the rig preset, every chain and every variant, and a prompt that contradicts it (nine
 tails on a model without tails) stops for the owner instead of being built.
 The full chain: `sheet-split` (views at one scale) → `views-to-3d` (local Hunyuan3D-2mv, free, shape only) or a
-paid image-to-3D → `mesh-clean` (`--views-dir` for shape-only meshes) → `rig-mesh`
-(body) → `rig-chains` for parts with a free end (tails, tentacles, ears, wings, hair; not a neck that carries
+paid image-to-3D → `mesh-clean` (`--views-dir` for shape-only meshes) → `mesh-paint` for parts the
+projection gets wrong (tail and ear tips, rope or strap stripes, a charm or badge; `--grid` gives the numbers)
+→ `rig-mesh` (body) → `rig-chains` for parts with a free end (tails, tentacles, ears, wings, hair; not a neck that carries
 a head) → `mesh-variant` for mutations. Variants only swap the palette PNG, so every Golden/Shadow/Bloom
 member keeps the approved shape; pair each with the ForgeVFX aura named in its `variants.json`.
 4. **Code (Tier 1):** stud/voxel Parts + `Motor6D`, `vfx-tex`, `vfx-flipbook`, `vfx-mesh`, `sfx --preset`, `luau-anims`.
@@ -178,6 +179,7 @@ python <skill-dir>/scripts/forge_cli.py image-to-3d concept.png assets/rigs/ --n
 python <skill-dir>/scripts/forge_cli.py mesh-clean meshy_fox.glb assets/fox/ --name Kitsune --tris 7000 --colors 6
 # local generators give shape only: bake a 1024 texture from the split views, snapped to the sheet's palette
 python <skill-dir>/scripts/forge_cli.py mesh-clean hunyuan_fox.glb assets/fox/ --name Kitsune --views-dir sheets/fox_views/ --palette "#F2F2EF,#C8202A,#8C1A22,#1E1E1E"
+python <skill-dir>/scripts/forge_cli.py mesh-paint assets/fox/Kitsune.glb assets/fox/paint.json assets/fox/painted/ --name Kitsune
 python <skill-dir>/scripts/forge_cli.py rig-mesh assets/rigs/mesh.glb assets/rigs/ --name Creature --rig quadruped --anim walk
 python <skill-dir>/scripts/forge_cli.py sfx assets/sfx/slam.ogg --prompt "heavy timber club smash" --mode auto
 ```

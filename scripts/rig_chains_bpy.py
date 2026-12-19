@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 import bpy  # must come first: the bpy wheel only exposes bmesh and mathutils after it loads
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -110,6 +110,57 @@ def relink_textures(src: Path, texture):
         else:
             out.append({"image": im.name, "file": None})
     return out
+
+
+def rest_turn(arm, meshes, chains):
+    """Swing whole chains about their start before animating ("rest_turn": {"toward": [x, y, z], "deg": d}),
+    then keep that as the new rest shape: fans a stack of tails that overlap in one view without remodelling.
+    The _R copy of a mirrored chain turns toward the mirrored direction."""
+    todo = [ch for ch in chains if ch["spec"].get("rest_turn")]
+    if not todo:
+        return []
+    stash = arm.animation_data.action if arm.animation_data else None
+    if stash:
+        arm.animation_data.action = None
+    mw = arm.matrix_world
+    done = []
+    for ch in todo:
+        rt = ch["spec"]["rest_turn"]
+        root = arm.data.bones[ch["bones"][0]]
+        tip = arm.data.bones[ch["bones"][-1]]
+        d = (mw @ tip.tail_local) - (mw @ root.head_local)
+        want = Vector(rt["toward"])
+        if ch["bones"][0].rsplit("_", 1)[0].endswith("_R"):
+            want.x = -want.x
+        axis = d.cross(want)
+        if axis.length < 1e-9:
+            continue
+        q = Quaternion(axis.normalized(), math.radians(float(rt["deg"])))
+        m3 = (mw @ root.matrix_local).to_3x3().normalized()
+        pb = arm.pose.bones[root.name]
+        pb.rotation_mode = "QUATERNION"
+        pb.rotation_quaternion = (m3.inverted() @ q.to_matrix() @ m3).to_quaternion()
+        done.append(root.name.rsplit("_", 1)[0])
+    bpy.context.view_layer.update()
+    for m in meshes:
+        mods = [md for md in m.modifiers if md.type == "ARMATURE"]
+        bpy.ops.object.select_all(action="DESELECT")
+        m.select_set(True)
+        bpy.context.view_layer.objects.active = m
+        for md in mods:
+            bpy.ops.object.modifier_apply(modifier=md.name)
+    bpy.ops.object.select_all(action="DESELECT")
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="POSE")
+    bpy.ops.pose.select_all(action="SELECT")
+    bpy.ops.pose.armature_apply(selected=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for m in meshes:
+        m.modifiers.new("Armature", "ARMATURE").object = arm
+    if stash:
+        arm.animation_data.action = stash
+    return done
 
 
 def main():
@@ -242,6 +293,8 @@ def main():
         for g in [g for g in m.vertex_groups if g.name in removed]:
             m.vertex_groups.remove(g)
 
+    turned = rest_turn(arm, meshes, chains)
+
     if arm.animation_data is None:
         arm.animation_data_create()
     act = arm.animation_data.action
@@ -305,7 +358,7 @@ def main():
     print("RIG_CHAINS_JSON " + json.dumps({
         "fbx": str(fbx), "bones_total": len(arm.data.bones), "chain_bones": sum(len(c["bones"]) for c in chains),
         "chains": [c["bones"][0].rsplit("_", 1)[0] for c in chains], "created_root": created_root,
-        "kept_existing_weights": keep, "relinked_textures": relinked, "removed_bones": len(removed),
+        "kept_existing_weights": keep, "rest_turned": turned, "relinked_textures": relinked, "removed_bones": len(removed),
         "heat_weighted_share": round(weighted / max(total, 1), 3), "distance_weighted_vertices": filled,
         "frames": [f0, f1], "fps": scene.render.fps, "stills": stills, "coverage": coverage,
         "forced_missing": missing if force else []}))

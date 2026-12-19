@@ -18,6 +18,9 @@ bone, so the motion travels down the chain; copies are offset so nine tails neve
 Before any bone is made, every chain copy must run along real geometry (70% of points within its radius of
 the surface), otherwise nothing is written and the report names the chain: nine tail chains on a model with no
 tails are refused. --force skips that check for parts that are real but thinner than the radius.
+"rest_turn": {"toward": [0, 1, 0], "deg": 20} on a chain swings it about its start toward that direction and
+keeps the result as the new rest shape (the _R copy of a mirrored chain turns toward the mirrored direction):
+it fans tails that overlap in one view without remodelling.
 "remove_bones": ["bone_11"] at the top level deletes a rig-mesh bone and its children first (UniRig gives nine
 tails one shared chain); their vertices are re-weighted. A texture that lost its path in the input FBX is
 relinked from --texture or a PNG of the same name next to the input or in a sibling folder.

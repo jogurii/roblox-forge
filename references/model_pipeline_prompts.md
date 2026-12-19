@@ -74,7 +74,8 @@ Claude, from the body plan only:
    several tails one shared chain, list that chain's first bone in `remove_bones`. UniRig names and counts
    bones differently on every run (one run gave the kitsune one tail chain and ears, the next two tail chains
    and no ears), so read this run's bone tree before writing `chains.json`, and add ear chains from the body
-   plan when it gave none. A refusal means a `from`/`to` is off the mesh: fix the position; never add `--force` to
+   plan when it gave none. When the sheet's side view shows the parts fanned and the mesh has them stacked,
+   add `rest_turn` per chain (lower tails turn further back). A refusal means a `from`/`to` is off the mesh: fix the position; never add `--force` to
    get past it unless the part is real but thinner than its radius.
 4. Shows `sway.png` and the body animation, and names any stretched area.
 

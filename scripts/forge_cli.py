@@ -206,6 +206,13 @@ def main(argv: list[str] | None = None) -> int:
     p_3d.add_argument("--backend", choices=["auto", "triposr", "hunyuan3d", "zerogpu"], default="auto")
     p_3d.add_argument("--mode", choices=["auto", "tier1", "tier2"], default="auto")
 
+    p_mp = sub.add_parser("mesh-paint", help="Paint parts by rule on a textured mesh: chain tips, twisted rope stripes, decals; --grid to read coordinates")
+    p_mp.add_argument("mesh")
+    p_mp.add_argument("spec", help="paint JSON (chains[].tip, bands[], decals[]); '-' with --grid")
+    p_mp.add_argument("output_dir")
+    p_mp.add_argument("--name", default="Painted")
+    p_mp.add_argument("--grid", action="store_true", help="only render front and side views with a 0.1 grid of the box")
+
     p_mc = sub.add_parser("mesh-clean", help="Heavy AI mesh -> low-poly Roblox mesh: merge, drop junk, symmetrize, decimate, N flat colours, smooth by angle")
     p_mc.add_argument("mesh")
     p_mc.add_argument("output_dir")
@@ -475,6 +482,9 @@ def main(argv: list[str] | None = None) -> int:
             backend=args.backend,
         )
         print(json.dumps(res, indent=2))
+    elif args.cmd == "mesh-paint":
+        import mesh_paint
+        print(json.dumps(mesh_paint.paint(args.mesh, args.spec, args.output_dir, name=args.name, grid=args.grid), indent=2))
     elif args.cmd == "mesh-clean":
         import mesh_clean
         print(json.dumps(mesh_clean.clean(args.mesh, args.output_dir, name=args.name, tris=args.tris, colors=args.colors,
