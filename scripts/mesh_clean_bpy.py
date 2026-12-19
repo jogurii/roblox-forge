@@ -216,10 +216,11 @@ def view_colors(obj, views_dir: Path, report: dict, return_cams: bool = False):
             iy = y0 + (mx[2] - p[2]) / max(mx[2] - mn[2], 1e-9) * bh
             return int(round(cx + (ix - cx) * sx + ox * bw)), int(round(cy + (iy - cy) * sy + oy * bh))
 
-        def vec(P):
+        def vec(P, exact=False):
             ix = x0 + (P[:, u_axis] * u_sign - umin) / max(umax - umin, 1e-9) * bw
             iy = y0 + (mx[2] - P[:, 2]) / max(mx[2] - mn[2], 1e-9) * bh
-            return (np.rint(cx + (ix - cx) * sx + ox * bw).astype(int), np.rint(cy + (iy - cy) * sy + oy * bh).astype(int))
+            fx, fy = cx + (ix - cx) * sx + ox * bw, cy + (iy - cy) * sy + oy * bh
+            return (fx, fy) if exact else (np.rint(fx).astype(int), np.rint(fy).astype(int))
         to_px.vec = vec
         return to_px
 
@@ -282,7 +283,7 @@ def view_colors(obj, views_dir: Path, report: dict, return_cams: bool = False):
         cams.append(("side", sv, Vector((-1, 0, 0)) if ia >= ib else Vector((1, 0, 0)), near_map, max(ia, ib)))
         def mirrored(p, f=near_map):
             return f(Vector((-p[0], p[1], p[2])))
-        mirrored.vec = lambda P, f=near_map: f.vec(P * np.array([-1.0, 1.0, 1.0]))
+        mirrored.vec = lambda P, exact=False, f=near_map: f.vec(P * np.array([-1.0, 1.0, 1.0]), exact)
         cams.append(("side_mirrored", sv, Vector((1, 0, 0)) if ia >= ib else Vector((-1, 0, 0)), mirrored, max(ia, ib)))
     report["view_fit"] = {c[0]: round(c[4], 2) for c in cams if c[0] != "side_mirrored"}
     if return_cams:
@@ -385,13 +386,23 @@ def silhouette_warp(me, view, vec, factor: int = 4, iters: int = 160, sigma: flo
         q = [np.clip(iy_ / factor, 0, H - 1), np.clip(ix_ / factor, 0, W - 1)]
         dy = ndimage.map_coordinates(uy, q, order=1, mode="nearest") * factor
         dx = ndimage.map_coordinates(ux, q, order=1, mode="nearest") * factor
-        return np.rint(ix_ + dx).astype(int), np.rint(iy_ + dy).astype(int)
+        return ix_ + dx, iy_ + dy
     return lookup, before, after
 
 
-def bake_from_views(obj, cams, size: int, palette, ncolors: int, symmetry: str, despeckle: int, report: dict):
-    """Texture instead of one colour per face: every texel takes its colour from the view that sees its face
-    best, so eyes and markings stay as sharp as the drawing whatever the triangle count."""
+def bake_from_views(obj, cams, size: int, palette, ncolors: int, symmetry: str, despeckle: int, report: dict,
+                    ss: int = 2):
+    """Texture instead of one colour per face, so eyes and markings stay as sharp as the drawing whatever the
+    triangle count. Baked at ss x the size with flat palette colours, then averaged down: edges come out
+    anti-aliased instead of stair-stepped."""
+    pal, lab = _bake_core(obj, cams, size * ss, size, palette, ncolors, symmetry, despeckle, report)
+    big = pal[lab]
+    rgb = big.reshape(size, ss, size, ss, 3).mean(axis=(1, 3))
+    return pal, lab[::ss, ::ss], rgb
+
+
+def _bake_core(obj, cams, size: int, margin_size: int, palette, ncolors: int, symmetry: str, despeckle: int,
+               report: dict):
     me = obj.data
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
@@ -401,7 +412,7 @@ def bake_from_views(obj, cams, size: int, palette, ncolors: int, symmetry: str, 
     me.uv_layers.new(name="UVMap")
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=4.0 / size, area_weight=0.0)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=4.0 / margin_size, area_weight=0.0)
     bpy.ops.object.mode_set(mode="OBJECT")
     me = obj.data
     uvd = me.uv_layers.active.data
@@ -435,7 +446,6 @@ def bake_from_views(obj, cams, size: int, palette, ncolors: int, symmetry: str, 
                 # side views of fanned parts (tails, wings) rarely match the generated shape, so front and back
                 # win unless the face really points sideways
                 score[p.index, ci] = nd * (0.6 if cam[0].startswith("side") else 1.0)
-    rank = np.argsort(-score, axis=1)
 
     warps, fits = {}, {}
     for cam in cams:
@@ -475,26 +485,32 @@ def bake_from_views(obj, cams, size: int, palette, ncolors: int, symmetry: str, 
     other = mirror_of[fidx] != fidx
     pos = np.where(other[:, None], pos * np.array([-1.0, 1.0, 1.0]), pos)
     sfid = mirror_of[fidx]
-    colour = np.full((len(pos), 3), np.nan)
-    for r_ in range(len(cams)):
-        todo = np.isnan(colour[:, 0])
-        if not todo.any():
-            break
-        ci_all = rank[sfid, r_]
-        ok_score = score[sfid, ci_all] > 0
-        for ci, cam in enumerate(cams):
-            sel = np.where(todo & ok_score & (ci_all == ci))[0]
-            if not len(sel):
-                continue
-            view = cam[1]
-            h, w_ = view["mask"].shape
-            ix, iy = cam[3].vec(pos[sel])
-            if warps.get(cam[0]) is not None:
-                ix, iy = warps[cam[0]](ix, iy)
-            inb = (ix >= 0) & (ix < w_) & (iy >= 0) & (iy < h)
-            sel, ix, iy = sel[inb], ix[inb], iy[inb]
-            hit = view["mask"][iy, ix]
-            colour[sel[hit]] = view["px"][iy[hit], ix[hit]]
+    # every view that sees a face contributes, weighted by how squarely it sees it, so the colour does not
+    # jump where one view hands over to the next
+    from scipy import ndimage
+    csum = np.zeros((len(pos), 3))
+    wsum = np.zeros(len(pos))
+    for ci, cam in enumerate(cams):
+        wt = score[sfid, ci]
+        sel = np.where(wt > 0)[0]
+        if not len(sel):
+            continue
+        view = cam[1]
+        h, w_ = view["mask"].shape
+        ix, iy = cam[3].vec(pos[sel], exact=True)
+        if warps.get(cam[0]) is not None:
+            ix, iy = warps[cam[0]](ix, iy)
+        rx, ry = np.rint(ix).astype(int), np.rint(iy).astype(int)
+        inb = (rx >= 0) & (rx < w_) & (ry >= 0) & (ry < h)
+        sel, ix, iy, rx, ry = sel[inb], ix[inb], iy[inb], rx[inb], ry[inb]
+        hit = view["mask"][ry, rx]
+        sel, ix, iy = sel[hit], ix[hit], iy[hit]
+        c = np.stack([ndimage.map_coordinates(view["px"][:, :, k], [iy, ix], order=1, mode="nearest")
+                      for k in range(3)], 1)
+        w8 = wt[sel] ** 4
+        csum[sel] += c * w8[:, None]
+        wsum[sel] += w8
+    colour = np.where(wsum[:, None] > 0, csum / np.maximum(wsum, 1e-12)[:, None], np.nan)
     found = ~np.isnan(colour[:, 0])
     report["texels_from_views"] = round(float(found.mean()), 3)
 
@@ -704,14 +720,14 @@ def main():
         cams = view_colors(obj, Path(a.views_dir), report, return_cams=True)
         report["colour_source"] = "views (baked texture)"
         hexes = [h.strip() for h in a.palette.split(",") if h.strip()] if a.palette else None
-        pal, lab = bake_from_views(obj, cams, a.texture_size, hexes, a.colors, a.symmetry, a.despeckle, report)
+        pal, lab, rgb = bake_from_views(obj, cams, a.texture_size, hexes, a.colors, a.symmetry, a.despeckle, report)
         me = obj.data
         if hexes:
             report["palette_source"] = "given"
         n = len(pal)
         tex_img = bpy.data.images.new(f"{a.name}_texture", width=a.texture_size, height=a.texture_size, alpha=False)
         px = np.ones((a.texture_size, a.texture_size, 4), dtype=np.float32)
-        px[..., :3] = pal[lab]
+        px[..., :3] = rgb
         tex_img.pixels.foreach_set(px.ravel())
         tex_img.update()
         tex_png = out / f"{a.name}_texture.png"
@@ -738,7 +754,7 @@ def main():
         bsdf = next(nd for nd in mat.node_tree.nodes if nd.type == "BSDF_PRINCIPLED")
         tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
         tex.image = tex_img
-        tex.interpolation = "Closest"
+        tex.interpolation = "Linear"
         mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
         bsdf.inputs["Roughness"].default_value = 0.8
         me.materials.clear()

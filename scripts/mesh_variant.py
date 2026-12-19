@@ -81,15 +81,23 @@ def variant_colors(base: List[tuple], spec: Dict[str, Any]) -> List[tuple]:
 
 
 def recolour_texture(tex_png: Path, base: List[tuple], cols: List[tuple], dst: Path) -> None:
-    """A mesh-clean texture baked from views holds only palette colours: map each pixel to its nearest base
-    colour and swap it for the variant's colour in that slot."""
+    """A mesh-clean texture baked from views holds palette colours plus anti-aliased blends of two of them at
+    edges. Each pixel is read as a mix of its two nearest base colours and rebuilt from the same mix of the
+    variant's colours, so edges stay smooth."""
     import numpy as np
     from PIL import Image
 
-    px = np.asarray(Image.open(tex_png).convert("RGB")).astype(np.int32)
-    b = np.array(base, dtype=np.int32)
-    idx = ((px[:, :, None, :] - b[None, None]) ** 2).sum(-1).argmin(-1)
-    Image.fromarray(np.array(cols, dtype=np.uint8)[idx], "RGB").save(dst)
+    px = np.asarray(Image.open(tex_png).convert("RGB")).astype(np.float64)
+    b = np.array(base, dtype=np.float64)
+    v = np.array(cols, dtype=np.float64)
+    d = ((px[:, :, None, :] - b[None, None]) ** 2).sum(-1)
+    order = np.argsort(d, axis=-1)
+    i, j = order[..., 0], order[..., 1]
+    a_, c_ = b[i], b[j]
+    seg = c_ - a_
+    t = np.clip(((px - a_) * seg).sum(-1) / np.maximum((seg * seg).sum(-1), 1e-9), 0, 1)[..., None]
+    out = (1 - t) * v[i] + t * v[j]
+    Image.fromarray(np.clip(np.rint(out), 0, 255).astype(np.uint8), "RGB").save(dst)
 
 
 def make_variants(mesh: str, palette_png: str, out_dir: str, variants: Optional[List[str]] = None,
