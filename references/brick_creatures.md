@@ -133,5 +133,11 @@ python scripts/forge_cli.py brick-export kitsune.json mesh/                  # o
   (13.7k triangles) with four 1024 px textures (head, body, legs, tails) and `pivots.json` for the `Motor6D`s,
   in Roblox axes and studs. It also renders `mesh_front/left/q34.png`; compare them with `brick-render` to confirm
   the bake kept panels and colours.
+- `--lite` deletes faces buried inside other boxes of the same group and uses 8-sided studs. `--no-bevel` drops
+  the edge bevels, which are most of the triangles. Kitsune: 13.7k triangles full, 11.3k with `--lite`, 4.1k with
+  both. At play distance the three look nearly the same; up close the no-bevel edges are sharper. Use full for
+  shop and inventory close-ups, `--lite --no-bevel` for creatures that follow players around in numbers.
+- In Studio set every MeshPart to RenderFidelity Automatic and CollisionFidelity Box, with CanCollide, CanTouch
+  and CanQuery off; one invisible root box handles collision. `report.json` lists these under `studio`.
 - `--blocks <path>` uses a project's own `block_creature.py` when it has drifted from the skill's copy.
 

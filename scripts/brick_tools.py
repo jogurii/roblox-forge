@@ -2,7 +2,7 @@
 
     python forge_cli.py brick-render  kitsune.json renders/ --views front,left,back,q34
     python forge_cli.py brick-compare sheet_views/ renders/ compare.png
-    python forge_cli.py brick-export  kitsune.json mesh/ --texture 1024
+    python forge_cli.py brick-export  kitsune.json mesh/ --texture 1024 --lite
 
 brick-render: orthographic front/left/back/top plus a 3/4 view with the block_creature.py look.
 brick-compare: sheet and model at equal height with a silhouette overlay (red = sheet only, blue = model only).
@@ -66,13 +66,14 @@ def compare(views_dir: str, render_dir: str, out_png: str, views: str = "front,l
     return {"ok": True, "views": stats, "image": str(Path(out_png).resolve())}
 
 
-def export(spec: str, out_dir: str, texture: int = 1024, blocks: Optional[str] = None,
+def export(spec: str, out_dir: str, texture: int = 1024, blocks: Optional[str] = None, lite: bool = False, no_bevel: bool = False,
            timeout: float = 1800.0) -> Dict[str, Any]:
     sp, out = Path(spec).resolve(), Path(out_dir).resolve()
     if not sp.is_file():
         return {"ok": False, "error": f"not found: {sp}"}
     out.mkdir(parents=True, exist_ok=True)
     args = [str(sp), str(out), "--texture", str(texture)] + (["--blocks", str(Path(blocks).resolve())] if blocks else [])
+    args += (["--lite"] if lite else []) + (["--no-bevel"] if no_bevel else [])
     res = _run_bpy("brick_mesh_export.py", args, "MESH_EXPORT_JSON", out, timeout)
     if res.get("ok"):
         res["out_dir"] = str(out)

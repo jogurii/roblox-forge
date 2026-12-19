@@ -224,6 +224,8 @@ def main(argv: list[str] | None = None) -> int:
     p_be.add_argument("output_dir")
     p_be.add_argument("--texture", type=int, default=1024)
     p_be.add_argument("--blocks", default=None)
+    p_be.add_argument("--lite", action="store_true", help="drop faces buried inside other boxes, 8-sided studs")
+    p_be.add_argument("--no-bevel", action="store_true", help="sharp box edges, about 3/4 fewer triangles")
 
     p_mr = sub.add_parser("mesh-reshape", help="Scale parts (head, muzzle) by box regions and lower triangles with a texture rebake")
     p_mr.add_argument("mesh")
@@ -532,7 +534,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(brick_tools.compare(args.views_dir, args.render_dir, args.out_png, args.views), indent=2))
     elif args.cmd == "brick-export":
         import brick_tools
-        print(json.dumps(brick_tools.export(args.spec, args.output_dir, args.texture, args.blocks), indent=2))
+        print(json.dumps(brick_tools.export(args.spec, args.output_dir, args.texture, args.blocks, args.lite, args.no_bevel), indent=2))
     elif args.cmd == "mesh-reshape":
         import mesh_reshape
         print(json.dumps(mesh_reshape.reshape(args.mesh, args.spec, args.output_dir, name=args.name), indent=2))

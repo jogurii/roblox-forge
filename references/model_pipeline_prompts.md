@@ -4,6 +4,23 @@ Short prompts the owner types, one per stage, and what Claude does with each. Th
 a human, a four-legged pet, a serpent, a winged creature, a blob, a prop. Write them in any language.
 Everything in `<angle brackets>` is filled from the project, never from an example in this file.
 
+## When to use this route
+Image-to-3D suits smooth looks: stylized or semi-realistic creatures, vinyl-toy pets, low-poly smooth models,
+props. It does not suit brick, voxel or panel-and-stud looks; build those from part lists
+([brick_creatures.md](brick_creatures.md)). Converting a generated mesh to blocks gives a blob.
+
+What a kitsune test on local Hunyuan3D-2mv (8 GB card) showed, so the owner can set expectations first:
+- The generator keeps the outline and redraws what is inside it. A cartoon head came out narrow and realistic,
+  with a long muzzle; tails that overlap on the sheet came out as one merged mass. Ask for a sheet where every
+  repeated part is drawn apart in every view.
+- `mesh-fit` and `mesh-reshape` close part of that gap, once. Each further pass trades one view for another, and
+  three rounds made the model worse than the raw mesh. Run one fit and one reshape at most; if the owner still
+  says it does not look like the sheet, regenerate from a clearer sheet or change route. Do not keep nudging.
+- Outline overlap scores stayed above 0.9 while the owner saw a different character. Show front, side, back, 3/4
+  and top at equal height, rendered with light, after every stage, and let the owner judge.
+- Colour from projection or `ai-paint` is good on the face side and weak on the back and on parts hidden in the
+  views. Plan `mesh-paint` rules for tips, stripes and badges from the start.
+
 ## Rules Claude follows at every stage
 
 - **The body plan is the source of truth.** Counts of legs, arms, tails, wings, ears, tentacles and other

@@ -150,7 +150,8 @@ Every rung produces options for the owner, not a final pick (see "The owner pick
    `generate_procedural_model`, `generate_scene`, `generate_animation`, `generate_avatar` (use `async` for long jobs).
 3. **Local AI (Tier 2):** `image-to-3d`, `rig-mesh` (decimate to `<= 8,000` tris and rig), `text-to-motion`, `sfx-batch --mode tier2` (Stable Audio Open; commercial OK under USD 1M revenue).
 
-**Image-to-3D models (local or Meshy/Tripo):** start from an approved turnaround sheet, not one image
+**Image-to-3D models (local or Meshy/Tripo)** are for smooth looks, not brick ones; read "When to use this
+route" in the prompt pack before promising likeness. Start from an approved turnaround sheet, not one image
 ([references/concept_sheet_prompts.md](references/concept_sheet_prompts.md)). Run every generated mesh
 through `mesh-clean` before rigging: merge by distance, drop loose junk, symmetrize, decimate to the budget,
 dissolve degenerates, recolour to N flat colours on one palette texture (one MeshPart), smooth by angle.
@@ -178,7 +179,7 @@ ladder: design them as part lists and build them from Parts with `scripts/creatu
 ([references/brick_creatures.md](references/brick_creatures.md)). Smooth AI meshes read as vinyl toys, and
 voxelising them gives blobs. Hero creatures matched to a turnaround sheet use `creatures/brick_builder.py` (volume
 helpers and an expression system with presets or free parameters), then `brick-render`, `brick-compare` and
-`brick-export` (one mesh per rig group). Brick lettering for banners/stickers: `forge_cli.py brick-word "THROW!" out_dir --style chunky|stacked`.
+`brick-export` (one mesh per rig group; `--lite --no-bevel` for creatures shown in numbers). Brick lettering for banners/stickers: `forge_cli.py brick-word "THROW!" out_dir --style chunky|stacked`.
 Uploads: images go up as type `Image` (the id is the real Image id); `--ids-file` records `name | image id | source`.
 
 ```powershell
