@@ -23,7 +23,7 @@ improvising engine rules. When forge's summaries and a domain skill disagree, th
   before editing. Follow `roblox-studio-workflow` for how to edit and prove changes.
 - **CLI:** `python <skill-dir>/scripts/forge_cli.py doctor` on a new device. Use the Python that has
   `requirements.txt` installed and **no `-I` flag** (isolated mode hides the packages). Every command
-  prints JSON: read it. All 37 commands and their arguments: [references/cli_commands.md](references/cli_commands.md).
+  prints JSON: read it. All 38 commands and their arguments: [references/cli_commands.md](references/cli_commands.md).
 - **ComfyUI Local Visual Hub (`D:\ComfyUI`):** for 2D thumbnails, Reveal Card art, VFX textures, upscaling (`4x-UltraSharp`), and local video gen, use `python <skill-dir>/scripts/comfy_bridge.py status|run <workflow.json> --out <dir> --prompt "..."` (auto-unloads VRAM after every job so it never collides with `E:\RobloxForge_AI` or `kinearc`). Templates live in `D:\ComfyUI\workflows\roblox_forge\` and `D:\ComfyUI\workflows\kinearc\`.
 - **Blender:** not needed. The CLI runs Blender headless for rigging, decimation, FBX export and 3D icon
   renders. Use `blender-mcp` only for hand edits in a live Blender window.
@@ -149,6 +149,13 @@ Every rung produces options for the owner, not a final pick (see "The owner pick
 2. **Generate in Studio:** `generate_mesh`, `generate_texture`, `generate_material`,
    `generate_procedural_model`, `generate_scene`, `generate_animation`, `generate_avatar` (use `async` for long jobs).
 3. **Local AI (Tier 2):** `image-to-3d`, `rig-mesh` (decimate to `<= 8,000` tris and rig), `text-to-motion`, `sfx-batch --mode tier2` (Stable Audio Open; commercial OK under USD 1M revenue).
+
+**Image-to-3D models (local or Meshy/Tripo):** start from an approved turnaround sheet, not one image
+([references/concept_sheet_prompts.md](references/concept_sheet_prompts.md)). Run every generated mesh
+through `mesh-clean` before rigging: merge by distance, drop loose junk, symmetrize, decimate to the budget,
+dissolve degenerates, recolour to N flat colours on one palette texture (one MeshPart), smooth by angle.
+Check its `compare.png` and palette against the sheet; use `--symmetry none` for asymmetric models
+(one-sided hair, a weapon in one hand), since mirroring copies one half over the other.
 4. **Code (Tier 1):** stud/voxel Parts + `Motor6D`, `vfx-tex`, `vfx-flipbook`, `vfx-mesh`, `sfx --preset`, `luau-anims`.
 
 **Creatures, pets and mounts in the brick-built look** (chunky blocks, panel insets, studs, Neon accents) skip the
@@ -159,6 +166,7 @@ Uploads: images go up as type `Image` (the id is the real Image id); `--ids-file
 
 ```powershell
 python <skill-dir>/scripts/forge_cli.py image-to-3d concept.png assets/rigs/ --name HeroBoss --quality hero --rig boss_titan
+python <skill-dir>/scripts/forge_cli.py mesh-clean meshy_fox.glb assets/fox/ --name Kitsune --tris 7000 --colors 6
 python <skill-dir>/scripts/forge_cli.py rig-mesh assets/rigs/mesh.glb assets/rigs/ --name Creature --rig quadruped --anim walk
 python <skill-dir>/scripts/forge_cli.py sfx assets/sfx/slam.ogg --prompt "heavy timber club smash" --mode auto
 ```
@@ -246,6 +254,7 @@ proven.
 | [lead_designer_checkpoints.md](references/lead_designer_checkpoints.md) | Official 5-checkpoint Lead Designer & Retention gates (A–E: Market, Pre-Mortem, Python Economy Sim, Milestone Playtest, Pre-Launch LiveOps) |
 | [cli_commands.md](references/cli_commands.md) | Every CLI command and argument |
 | [asset_sourcing.md](references/asset_sourcing.md) | Reuse vs Studio generation vs local AI vs code |
+| [concept_sheet_prompts.md](references/concept_sheet_prompts.md) | Concept takes and turnaround sheet prompts before image-to-3D, sheet check |
 | [brick_creatures.md](references/brick_creatures.md) | Brick-built creatures: spec format, render, Parts builder |
 | [skill_orchestration.md](references/skill_orchestration.md) | Which skill or tool owns each step |
 | [reference_driven_workflow.md](references/reference_driven_workflow.md) | Turning a reference into measured targets |

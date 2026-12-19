@@ -1,6 +1,6 @@
 # forge_cli.py command reference
 
-All 37 commands, read from the CLI's own argument parser (2026-12-01). Run as:
+All 38 commands, read from the CLI's own argument parser (2026-12-01). Run as:
 
 ```powershell
 python <skill-dir>/scripts/forge_cli.py <command> [args]
@@ -58,6 +58,7 @@ instead of assuming success. `--mode auto` uses Tier 2 local AI when ready and f
 | Command | Arguments | What it does |
 |---|---|---|
 | `image-to-3d` | `image output_dir` `--name` `--rig biped_r15\|quadruped\|boss_titan` `--quality auto\|fast\|hero` `--backend auto\|triposr\|hunyuan3d\|zerogpu` `--mode` | Image to mesh (`fast` TripoSR, `hero` Hunyuan3D-2mini), then rigged. |
+| `mesh-clean` | `mesh output_dir` `--name` `--tris 7000` `--colors 6` `--symmetry x+\|x-\|none` `--merge 0.0005` `--min-island 12` `--smooth-angle 30` `--render 640` | Heavy AI mesh to low poly: merge, drop junk, symmetrize, decimate, N flat colours on one palette texture, smooth by angle. Writes GLB, FBX, palette PNG and `compare.png`. |
 | `rig-mesh` | `mesh output_dir` `--name` `--rig ...` `--anim idle\|walk\|run\|attack_slam\|throw_pitch\|victory_bounce` `--height 5.5` `--max-tris 8000` `--mode` | Scales to studs, decimates, fixes normals, rigs (UniRig or Blender fitter), exports FBX. |
 | `text-to-motion` | `prompt output` `--name` `--duration 2.0` `--spec-json path` `--mode` | MoMask motion baked to R15, or Tier 1 `.rbxmx` from a keyframe spec. |
 | `blender-rig` | `asset_name` `--rig` `--anim` `--export-dir ./assets/rigs` `--proxy-mesh` `--render-icon` `--height 5.5` `--out-script` | Writes a Blender script for rig + 60 fps FBX animation (and optional 3D icon render). |

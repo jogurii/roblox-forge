@@ -206,6 +206,18 @@ def main(argv: list[str] | None = None) -> int:
     p_3d.add_argument("--backend", choices=["auto", "triposr", "hunyuan3d", "zerogpu"], default="auto")
     p_3d.add_argument("--mode", choices=["auto", "tier1", "tier2"], default="auto")
 
+    p_mc = sub.add_parser("mesh-clean", help="Heavy AI mesh -> low-poly Roblox mesh: merge, drop junk, symmetrize, decimate, N flat colours, smooth by angle")
+    p_mc.add_argument("mesh")
+    p_mc.add_argument("output_dir")
+    p_mc.add_argument("--name", default="CleanMesh")
+    p_mc.add_argument("--tris", type=int, default=7000, help="triangle budget after decimation")
+    p_mc.add_argument("--colors", type=int, default=6, help="number of flat colours in the palette")
+    p_mc.add_argument("--symmetry", choices=["x+", "x-", "none"], default="x+", help="mirror the +X or -X half across X; none for asymmetric models")
+    p_mc.add_argument("--merge", type=float, default=0.0005, help="merge distance as a fraction of the bounding-box diagonal")
+    p_mc.add_argument("--min-island", type=int, default=12, help="drop disconnected pieces with fewer faces than this")
+    p_mc.add_argument("--smooth-angle", type=float, default=30.0)
+    p_mc.add_argument("--render", type=int, default=640, help="before/after render size in px, 0 = skip renders")
+
     p_autorig = sub.add_parser("rig-mesh", help="Auto-rig any .glb/.obj/.fbx mesh using Mixed Tier 2 (UniRig) or Tier 1 Blender auto-fitter")
     p_autorig.add_argument("mesh")
     p_autorig.add_argument("output_dir")
@@ -427,6 +439,11 @@ def main(argv: list[str] | None = None) -> int:
             backend=args.backend,
         )
         print(json.dumps(res, indent=2))
+    elif args.cmd == "mesh-clean":
+        import mesh_clean
+        print(json.dumps(mesh_clean.clean(args.mesh, args.output_dir, name=args.name, tris=args.tris, colors=args.colors,
+                                          symmetry=args.symmetry, merge=args.merge, min_island=args.min_island,
+                                          smooth_angle=args.smooth_angle, render=args.render), indent=2))
     elif args.cmd == "rig-mesh":
         res = ai_local_bridge.auto_rig_mesh(
             args.mesh,
