@@ -1,6 +1,6 @@
 # forge_cli.py command reference
 
-All 41 commands, read from the CLI's own argument parser (2026-12-01). Run as:
+All 42 commands, read from the CLI's own argument parser (2026-12-01). Run as:
 
 ```powershell
 python <skill-dir>/scripts/forge_cli.py <command> [args]
@@ -60,8 +60,9 @@ instead of assuming success. `--mode auto` uses Tier 2 local AI when ready and f
 | `image-to-3d` | `image output_dir` `--name` `--rig biped_r15\|quadruped\|boss_titan` `--quality auto\|fast\|hero` `--backend auto\|triposr\|hunyuan3d\|zerogpu` `--mode` | Image to mesh (`fast` TripoSR, `hero` Hunyuan3D-2mini), then rigged. |
 | `mesh-clean` | `mesh output_dir` `--name` `--tris 7000` `--colors 6` `--symmetry x+\|x-\|none` `--merge 0.0005` `--min-island 12` `--smooth-angle 30` `--render 640` `--views-dir views/` | Heavy AI mesh to low poly: merge, drop junk, symmetrize, decimate, N flat colours on one palette texture, smooth by angle. Writes GLB, FBX, palette PNG and `compare.png`. Untextured mesh (local Hunyuan3D): `--views-dir` takes colours from `sheet-split` views; `view_fit` under 0.5 warns. |
 | `mesh-variant` | `mesh palette_png output_dir` `--variants golden shadow frost bloom ember toxic` `--map custom.json` `--render 420` | Palette-swap variants of a `mesh-clean` mesh: one PNG per variant, `variants.json` (hex, ForgeVFX aura theme, glow colour) and `lineup.png`. Same mesh, so same shape. |
-| `sheet-split` | `sheet output_dir` `--names front side back three_quarter` `--threshold 28` `--size 1024` | Cuts a turnaround sheet on a plain background into square per-view images, plus `boxes.png` showing the cuts. |
-| `rig-chains` | `mesh chains_json output_dir` `--name` `--render 420` `--force` | Adds bone chains (fan for many tails, mirror for pairs) with a looping follow-through sway to a `rig-mesh` FBX or a plain mesh; writes FBX and `sway.png`. Refuses a chain with no geometry along it (no tails on the mesh, no tail bones); `--force` only for real parts thinner than the radius. |
+| `sheet-split` | `sheet output_dir` `--names front left back three_quarter` `--threshold 28` `--size 1024` | Cuts a turnaround sheet on a plain background into square per-view images, plus `boxes.png` showing the cuts. |
+| `views-to-3d` | `views_dir output_dir` `--name` `--steps 50` `--octree 256` `--seed` `--tol 14` | Local, free shape from `sheet-split` views (front, left, back) with Hunyuan3D-2mv; cuts the background off each view and saves the cut-outs it used. Shape only: colour it with `mesh-clean --views-dir`. |
+| `rig-chains` | `mesh chains_json output_dir` `--name` `--render 420` `--force` `--texture palette.png` | Adds bone chains (fan for many tails, mirror for pairs) with a looping follow-through sway to a `rig-mesh` FBX or a plain mesh; writes FBX and `sway.png`. Refuses a chain with no geometry along it (no tails on the mesh, no tail bones); `--force` only for real parts thinner than the radius. Keeps the input rig's skin weights outside the chains; `remove_bones` in the JSON drops a rig bone first; relinks a lost palette texture. |
 | `rig-mesh` | `mesh output_dir` `--name` `--rig ...` `--anim idle\|walk\|run\|attack_slam\|throw_pitch\|victory_bounce` `--height 5.5` `--max-tris 8000` `--mode` | Scales to studs, decimates, fixes normals, rigs (UniRig or Blender fitter), exports FBX. |
 | `text-to-motion` | `prompt output` `--name` `--duration 2.0` `--spec-json path` `--mode` | MoMask motion baked to R15, or Tier 1 `.rbxmx` from a keyframe spec. |
 | `blender-rig` | `asset_name` `--rig` `--anim` `--export-dir ./assets/rigs` `--proxy-mesh` `--render-icon` `--height 5.5` `--out-script` | Writes a Blender script for rig + 60 fps FBX animation (and optional 3D icon render). |

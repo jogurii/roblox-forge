@@ -2,7 +2,8 @@
 
 Usage (through the CLI):
   forge_cli.py rig-chains assets/fox/Kitsune_rigged.fbx assets/fox/chains.json assets/fox/rig --name Kitsune
-Input is a rig-mesh FBX (chains are parented to its bones and the whole mesh is re-skinned) or a plain mesh
+Input is a rig-mesh FBX (chains are parented to its bones; its skin weights are kept and only vertices within a
+chain's radius are re-weighted, each to one chain so neighbouring tails never pull on each other) or a plain mesh
 (a Root bone is created). chains.json:
   {"loop": 2.0, "chains": [
     {"name": "Tail", "parent": "Pelvis", "from": [0.5, 0.9, 0.5], "to": [0.5, 1.0, 0.85], "segments": 4,
@@ -17,6 +18,9 @@ bone, so the motion travels down the chain; copies are offset so nine tails neve
 Before any bone is made, every chain copy must run along real geometry (70% of points within its radius of
 the surface), otherwise nothing is written and the report names the chain: nine tail chains on a model with no
 tails are refused. --force skips that check for parts that are real but thinner than the radius.
+"remove_bones": ["bone_11"] at the top level deletes a rig-mesh bone and its children first (UniRig gives nine
+tails one shared chain); their vertices are re-weighted. A texture that lost its path in the input FBX is
+relinked from --texture or a PNG of the same name next to the input or in a sibling folder.
 Writes <name>.fbx and sway.png (three frames of the loop). Self-check: sway.png shows the chains in three
 different positions with no torn or stretched faces. Vertices automatic (heat) weights miss get a smooth
 blend of their three nearest bones; when heat weighting fails on most of the mesh, every vertex is blended
@@ -36,7 +40,7 @@ import ai_local_bridge
 
 
 def add_chains(mesh: str, chains_json: str, out_dir: str, name: str = "ChainRig", render: int = 420,
-               force: bool = False, timeout: float = 900.0) -> Dict[str, Any]:
+               force: bool = False, texture: str = None, timeout: float = 900.0) -> Dict[str, Any]:
     src, spec = Path(mesh).resolve(), Path(chains_json).resolve()
     for p in (src, spec):
         if not p.is_file():
@@ -54,6 +58,8 @@ def add_chains(mesh: str, chains_json: str, out_dir: str, name: str = "ChainRig"
         return {"ok": False, "error": "no headless Blender or bpy found; run forge_cli.py doctor"}
     script = str(HERE / "rig_chains_bpy.py")
     args = [str(src), str(spec), str(out), name, str(render)] + (["--force"] if force else [])
+    if texture:
+        args += ["--texture", str(Path(texture).resolve())]
     cmd = ([runner["executable"], "--background", "--python", script, "--"] if runner["kind"] == "blender_cli"
            else [runner["executable"], script]) + args
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=str(out))
@@ -61,6 +67,10 @@ def add_chains(mesh: str, chains_json: str, out_dir: str, name: str = "ChainRig"
     if not line:
         return {"ok": False, "returncode": proc.returncode, "error": (proc.stderr or proc.stdout)[-800:]}
     report = json.loads(line[len("RIG_CHAINS_JSON "):])
+    lost = [t["image"] for t in report.get("relinked_textures", []) if not t["file"]]
+    if lost:
+        report["warning"] = (f"texture {', '.join(lost)} has no pixels and no PNG of that name was found; the FBX will "
+                             "be untextured. Pass --texture <palette.png>")
     if report.get("refused"):
         names = ", ".join(c["chain"] for c in report["missing"])
         return {"ok": False, "coverage": report["coverage"],

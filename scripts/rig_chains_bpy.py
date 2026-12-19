@@ -88,12 +88,34 @@ def geometry_check(meshes, chains_spec, mn, mx):
     return results
 
 
+def relink_textures(src: Path, texture):
+    """rig-mesh's UniRig FBX can reference its palette image with an empty path: point every image that
+    loaded no pixels at --texture, or at a PNG of the same name next to the input or in a sibling folder."""
+    out = []
+    for im in bpy.data.images:
+        if im.size[0] > 0:
+            continue
+        cands = [texture] if texture else []
+        for d in [src.parent] + [p for p in src.parent.parent.iterdir() if p.is_dir()]:
+            cands.append(d / f"{im.name}.png")
+        f = next((c for c in cands if c and c.is_file()), None)
+        if f:
+            im.filepath = str(f)
+            im.reload()
+            out.append({"image": im.name, "file": str(f)})
+        else:
+            out.append({"image": im.name, "file": None})
+    return out
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     src, spec_path, out_dir, name, render_px = Path(argv[0]), Path(argv[1]), Path(argv[2]), argv[3], int(argv[4])
-    force = len(argv) > 5 and argv[5] == "--force"
+    force = "--force" in argv[5:]
+    texture = Path(argv[argv.index("--texture") + 1]) if "--texture" in argv[5:] else None
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     meshes, arm = load(src)
+    relinked = relink_textures(src, texture)
     mn, mx = world_bbox(meshes)
     coverage = geometry_check(meshes, spec["chains"], mn, mx)
     missing = [c for c in coverage if c["covered"] < 0.7]
@@ -114,6 +136,15 @@ def main():
     bpy.ops.object.mode_set(mode="EDIT")
     eb = arm.data.edit_bones
     inv = arm.matrix_world.inverted()
+    removed = []
+    for nm in spec.get("remove_bones", []):
+        b = eb.get(nm)
+        if b is None:
+            continue
+        for d in [b] + list(b.children_recursive):
+            removed.append(d.name)
+        for d in reversed([b] + list(b.children_recursive)):
+            eb.remove(d)
     if created_root:
         r = eb.new("Root")
         r.head = inv @ Vector(((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, mn.z))
@@ -135,20 +166,24 @@ def main():
             chains.append({"spec": c, "bones": names})
     diag = (mx - mn).length
     reach = {bn: float(ch["spec"].get("radius", 0.06)) * diag for ch in chains for bn in ch["bones"]}
+    chain_of = {bn: ci for ci, ch in enumerate(chains) for bn in ch["bones"]}
     bpy.ops.object.mode_set(mode="OBJECT")
 
-    for m in meshes:
-        for mod in [md for md in m.modifiers if md.type == "ARMATURE"]:
-            m.modifiers.remove(mod)
-        m.vertex_groups.clear()
-        m.parent = None
-    bpy.ops.object.select_all(action="DESELECT")
-    for m in meshes:
-        m.select_set(True)
-    arm.select_set(True)
-    bpy.context.view_layer.objects.active = arm
-    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
     total = sum(len(m.data.vertices) for m in meshes)
+    skinned = sum(1 for m in meshes for v in m.data.vertices if any(g.weight > 0.01 for g in v.groups))
+    keep = not created_root and skinned >= 0.9 * total
+    if not keep:
+        for m in meshes:
+            for mod in [md for md in m.modifiers if md.type == "ARMATURE"]:
+                m.modifiers.remove(mod)
+            m.vertex_groups.clear()
+            m.parent = None
+        bpy.ops.object.select_all(action="DESELECT")
+        for m in meshes:
+            m.select_set(True)
+        arm.select_set(True)
+        bpy.context.view_layer.objects.active = arm
+        bpy.ops.object.parent_set(type="ARMATURE_AUTO")
     weighted = sum(1 for m in meshes for v in m.data.vertices if any(g.weight > 0.01 for g in v.groups))
     segs = [(bn.name, arm.matrix_world @ bn.head_local, arm.matrix_world @ bn.tail_local) for bn in arm.data.bones]
 
@@ -161,16 +196,35 @@ def main():
             if nm in reach and d > reach[nm]:
                 continue
             out.append((d, nm))
-        return sorted(out)[:3] or [(1.0, segs[0][0])]
+        out.sort()
+        # a vertex follows one chain only: blending two neighbouring tails tears both
+        own = next((chain_of[nm] for _d, nm in out if nm in chain_of), None)
+        out = [(d, nm) for d, nm in out if chain_of.get(nm, own) == own]
+        return out[:3] or [(1.0, segs[0][0])]
 
-    blend_all = weighted < 0.5 * total
+    blend_all = not keep and weighted < 0.5 * total
+    chain_bones = [(nm, h, t) for nm, h, t in segs if nm in reach]
+
+    def near_chain(p):
+        for nm, h, t in chain_bones:
+            ht = t - h
+            u = max(0.0, min(1.0, (p - h).dot(ht) / max(ht.length_squared, 1e-12)))
+            if (p - (h + ht * u)).length <= reach[nm]:
+                return True
+        return False
+
     filled = 0
     for m in meshes:
         if blend_all:
             m.vertex_groups.clear()
+        gone = {g.index for g in m.vertex_groups if g.name in removed}
         groups = {g.name: g for g in m.vertex_groups}
         for v in m.data.vertices:
-            if blend_all or not any(g.weight > 0.01 for g in v.groups):
+            redo = keep and (near_chain(m.matrix_world @ v.co) or any(g.group in gone and g.weight > 0.01 for g in v.groups))
+            if redo:
+                for g in list(v.groups):
+                    m.vertex_groups[g.group].remove([v.index])
+            if blend_all or redo or not any(g.weight > 0.01 for g in v.groups):
                 near = bone_dists(m.matrix_world @ v.co)
                 ws = [(1.0 / max(d, 1e-4) ** 4, nm) for d, nm in near]
                 tot = sum(w for w, _ in ws)
@@ -181,6 +235,8 @@ def main():
                     groups[nm] = vg
                     vg.add([v.index], w / tot, "REPLACE")
                 filled += 1
+        for g in [g for g in m.vertex_groups if g.name in removed]:
+            m.vertex_groups.remove(g)
 
     if arm.animation_data is None:
         arm.animation_data_create()
@@ -245,6 +301,7 @@ def main():
     print("RIG_CHAINS_JSON " + json.dumps({
         "fbx": str(fbx), "bones_total": len(arm.data.bones), "chain_bones": sum(len(c["bones"]) for c in chains),
         "chains": [c["bones"][0].rsplit("_", 1)[0] for c in chains], "created_root": created_root,
+        "kept_existing_weights": keep, "relinked_textures": relinked, "removed_bones": len(removed),
         "heat_weighted_share": round(weighted / max(total, 1), 3), "distance_weighted_vertices": filled,
         "frames": [f0, f1], "fps": scene.render.fps, "stills": stills, "coverage": coverage,
         "forced_missing": missing if force else []}))

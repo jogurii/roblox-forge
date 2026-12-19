@@ -41,7 +41,7 @@ def _compare(before: Path, after: Path, dst: Path, report: Dict[str, Any]) -> No
 
 def clean(mesh: str, out_dir: str, name: str = "CleanMesh", tris: int = 7000, colors: int = 6,
           symmetry: str = "x+", merge: float = 0.0005, min_island: int = 12, smooth_angle: float = 30.0,
-          render: int = 640, views_dir: str = None, timeout: float = 900.0) -> Dict[str, Any]:
+          render: int = 640, views_dir: str = None, palette: str = None, timeout: float = 900.0) -> Dict[str, Any]:
     src = Path(mesh).resolve()
     if not src.is_file():
         return {"ok": False, "error": f"mesh not found: {src}"}
@@ -53,6 +53,8 @@ def clean(mesh: str, out_dir: str, name: str = "CleanMesh", tris: int = 7000, co
     args = [str(src), str(out), "--name", name, "--tris", str(tris), "--colors", str(colors),
             "--symmetry", symmetry, "--merge", str(merge), "--min-island", str(min_island),
             "--smooth-angle", str(smooth_angle), "--render", str(render)]
+    if palette:
+        args += ["--palette", palette]
     if views_dir:
         vd = Path(views_dir).resolve()
         if not vd.is_dir():

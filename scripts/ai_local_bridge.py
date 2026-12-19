@@ -816,6 +816,8 @@ def auto_rig_mesh(
                         "skeleton_fbx": str(skel_fbx) if skel_fbx.is_file() else None,
                         "rigged_fbx": str(out_fbx),
                         "textures_preserved": textures_preserved,
+                        "texture_note": "UniRig's FBX can keep the material but lose the image path; rig-chains relinks "
+                                        "it (or pass --texture), check the render before upload",
                     }
                 if mode == "tier2":
                     raise RuntimeError(f"UniRig execution failed:\n{proc.stdout[-400:]}\n{proc.stderr[-800:]}")

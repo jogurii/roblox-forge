@@ -56,7 +56,8 @@ the approved sheet into the body plan and shows it to the owner as a short list 
 **3. Mesh**
 > Turn this sheet into a Roblox mesh: `<triangle budget>` triangles, `<N>` colours.
 
-Claude: `sheet-split` (check `boxes.png`), image-to-3D, then `mesh-clean` with the budget and colour count
+Claude: `sheet-split --names front left back three_quarter` (check `boxes.png`), then the shape with
+`views-to-3d` (local Hunyuan3D-2mv, free; check the `_input_` cut-outs) or a paid image-to-3D, then `mesh-clean` with the budget and colour count
 (`--views-dir` with the split views when the generator gave shape only, as local Hunyuan3D-2mini/2mv do),
 `--symmetry none` when the body plan says `asymmetric`. Shows `compare.png` and the palette next to the sheet.
 
@@ -69,7 +70,8 @@ Claude, from the body plan only:
    (two ears = one entry with `"mirror": true`; five tentacles = `"fan": 5`; zero tails = no tail entry).
    Places `from`/`to` by looking at the `compare.png` views and the mesh bounds, and picks amplitude and period
    by size: small light parts swing wider and faster than big heavy ones.
-3. Runs `rig-chains`. A refusal means a `from`/`to` is off the mesh: fix the position; never add `--force` to
+3. Runs `rig-chains` on the `rig-mesh` FBX. Body weights stay as they are; when `rig-mesh` (UniRig) gave
+   several tails one shared chain, list that chain's first bone in `remove_bones`. A refusal means a `from`/`to` is off the mesh: fix the position; never add `--force` to
    get past it unless the part is real but thinner than its radius.
 4. Shows `sway.png` and the body animation, and names any stretched area.
 

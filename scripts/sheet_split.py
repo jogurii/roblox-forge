@@ -4,7 +4,7 @@ Usage (through the CLI):
   forge_cli.py sheet-split kitsune_sheet.png assets/fox/views --names front side back three_quarter
 Takes the background colour as the most common colour along the image border, keeps the tallest row of
 figures (a palette strip or caption row under the views is skipped), splits that row at empty columns, and
-writes each view centred on a square canvas of the background colour (view_<name>.png), plus boxes.png
+writes each view on a square canvas of the background colour at one shared scale and ground line (view_<name>.png), plus boxes.png
 showing what was cut.
 Self-check: boxes.png has one box per view, in the same left-to-right order as --names.
 """
@@ -69,14 +69,18 @@ def split(sheet: str, out_dir: str, names: Optional[List[str]] = None, threshold
     views = []
     preview = im.copy()
     d = ImageDraw.Draw(preview)
-    for i, (x0, x1) in enumerate(cols):
-        sub = band[:, x0:x1]
-        ys = np.where(sub.any(axis=1))[0]
-        by0, by1 = y0 + int(ys[0]), y0 + int(ys[-1]) + 1
+    spans = []
+    for x0, x1 in cols:
+        ys = np.where(band[:, x0:x1].any(axis=1))[0]
+        spans.append((x0, x1, y0 + int(ys[0]), y0 + int(ys[-1]) + 1))
+    # one scale and one ground line for every view, so multi-view generators see the views as one object
+    side = int(max(max(x1 - x0, by1 - by0) for x0, x1, by0, by1 in spans) * (1 + 2 * pad))
+    ground = max(by1 for *_, by1 in spans)
+    for i, (x0, x1, by0, by1) in enumerate(spans):
         crop = im.crop((x0, by0, x1, by1))
-        side = int(max(crop.size) * (1 + 2 * pad))
         canvas = Image.new("RGB", (side, side), bg_t)
-        canvas.paste(crop, ((side - crop.width) // 2, (side - crop.height) // 2))
+        top = (side + max(b1 - b0 for *_, b0, b1 in spans)) // 2 - (ground - by0)
+        canvas.paste(crop, ((side - crop.width) // 2, top))
         canvas = canvas.resize((size, size), Image.LANCZOS)
         name = names[i] if i < len(names) else f"{i + 1}"
         dst = out / f"view_{name}.png"

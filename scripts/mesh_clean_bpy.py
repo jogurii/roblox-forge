@@ -33,6 +33,7 @@ def parse_args():
     p.add_argument("--min-island", type=int, default=12, help="drop disconnected pieces with fewer faces than this")
     p.add_argument("--smooth-angle", type=float, default=30.0)
     p.add_argument("--despeckle", type=int, default=2)
+    p.add_argument("--palette", default=None, help="comma-separated hex colours to snap every face to, instead of k-means")
     p.add_argument("--render", type=int, default=640, help="before/after render size in px, 0 = skip")
     p.add_argument("--views-dir", default=None, help="folder with view_front/view_side/view_back PNGs (sheet-split output) to take colours from")
     return p.parse_args(argv)
@@ -195,17 +196,37 @@ def view_colors(obj, views_dir: Path, report: dict):
     co = np.array([v.co[:] for v in me.vertices])
     mn, mx = co.min(0), co.max(0)
 
-    def mapping(view, u_axis, u_sign):
+    def mapping(view, u_axis, u_sign, t=(1.0, 1.0, 0.0, 0.0)):
         x0, y0, x1, y1 = view["box"]
         u = co[:, u_axis] * u_sign
         umin, umax = u.min(), u.max()
+        sx, sy, ox, oy = t
+        cx, cy, bw, bh = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
 
         def to_px(p):
             uu = p[u_axis] * u_sign
-            ix = x0 + (uu - umin) / max(umax - umin, 1e-9) * (x1 - x0)
-            iy = y0 + (mx[2] - p[2]) / max(mx[2] - mn[2], 1e-9) * (y1 - y0)
-            return int(round(ix)), int(round(iy))
+            ix = x0 + (uu - umin) / max(umax - umin, 1e-9) * bw
+            iy = y0 + (mx[2] - p[2]) / max(mx[2] - mn[2], 1e-9) * bh
+            return int(round(cx + (ix - cx) * sx + ox * bw)), int(round(cy + (iy - cy) * sy + oy * bh))
         return to_px
+
+    def aligned(view, u_axis, u_sign):
+        """Generated meshes rarely match the drawing's proportions exactly: search scale and offset per view
+        for the best outline overlap, so colours land on the parts they belong to."""
+        t = [1.0, 1.0, 0.0, 0.0]
+        best = iou(view, mapping(view, u_axis, u_sign, t))
+        for step_s, step_o in ((0.08, 0.05), (0.04, 0.025), (0.02, 0.012)):
+            improved = True
+            while improved:
+                improved = False
+                for k, st in ((0, step_s), (1, step_s), (2, step_o), (3, step_o)):
+                    for sign in (-1, 1):
+                        c = list(t)
+                        c[k] += sign * st
+                        f = iou(view, mapping(view, u_axis, u_sign, c))
+                        if f > best + 1e-4:
+                            best, t, improved = f, c, True
+        return mapping(view, u_axis, u_sign, t), best, [round(v, 3) for v in t]
 
     def iou(view, to_px):
         x0, y0, x1, y1 = view["box"]
@@ -235,16 +256,16 @@ def view_colors(obj, views_dir: Path, report: dict):
 
     cams = []
     if "front" in found:
-        m = mapping(found["front"], 0, 1)
-        cams.append(("front", found["front"], Vector((0, -1, 0)), m, iou(found["front"], m)))
+        m, f, _t = aligned(found["front"], 0, 1)
+        cams.append(("front", found["front"], Vector((0, -1, 0)), m, f))
     if "back" in found:
-        m = mapping(found["back"], 0, -1)
-        cams.append(("back", found["back"], Vector((0, 1, 0)), m, iou(found["back"], m)))
+        m, f, _t = aligned(found["back"], 0, -1)
+        cams.append(("back", found["back"], Vector((0, 1, 0)), m, f))
     if "side" in found:
         sv = found["side"]
-        a_map, b_map = mapping(sv, 1, -1), mapping(sv, 1, 1)
-        ia, ib = iou(sv, a_map), iou(sv, b_map)
-        near_map, far_map = (a_map, b_map) if ia >= ib else (b_map, a_map)
+        a_map, ia, _ = aligned(sv, 1, -1)
+        b_map, ib, _ = aligned(sv, 1, 1)
+        near_map = a_map if ia >= ib else b_map
         cams.append(("side", sv, Vector((-1, 0, 0)) if ia >= ib else Vector((1, 0, 0)), near_map, max(ia, ib)))
         cams.append(("side_mirrored", sv, Vector((1, 0, 0)) if ia >= ib else Vector((-1, 0, 0)),
                      lambda p, f=near_map: f(Vector((-p[0], p[1], p[2]))), max(ia, ib)))
@@ -291,6 +312,24 @@ def view_colors(obj, views_dir: Path, report: dict):
                 cols[i] = np.median(np.array(got), axis=0)
     report["faces_coloured_from_neighbours"] = missing
     return np.array([c if c is not None else np.array([0.7, 0.7, 0.7]) for c in cols])
+
+
+def to_linear(c):
+    c = np.clip(c, 0, 1)
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def snap_to_palette(cols: np.ndarray, hexes: list):
+    """Each face takes the palette colour that best explains it as that colour under some shading
+    (shade 0.2-1.1 of it), with a small cost for darker shading, so shaded white stays white while a real
+    dark red still beats shaded crimson."""
+    pal = np.array([[int(h.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4)] for h in hexes])
+    x, pl = to_linear(cols), to_linear(pal)
+    cost = np.empty((len(x), len(pl)))
+    for j, pc in enumerate(pl):
+        s = np.clip(x @ pc / max(pc @ pc, 1e-9), 0.2, 1.1)
+        cost[:, j] = np.linalg.norm(x - s[:, None] * pc, axis=1) + 0.15 * np.clip(1 - s, 0, None)
+    return pal, cost.argmin(axis=1)
 
 
 def kmeans(x: np.ndarray, k: int, iters: int = 30, seed: int = 7):
@@ -422,7 +461,7 @@ def main():
     if now > a.tris:
         mod = obj.modifiers.new("dec", "DECIMATE")
         mod.decimate_type = "COLLAPSE"
-        mod.ratio = a.tris / now
+        mod.ratio = a.tris / now * 0.985
         mod.use_collapse_triangulate = True
         if a.symmetry != "none":
             mod.use_symmetry = True
@@ -450,7 +489,11 @@ def main():
             s = np.array([sample(q) for q in pts], dtype=np.float64)
             cols.append(np.median(s, axis=0))
         cols = np.array(cols)
-    pal, lab = kmeans(cols, a.colors)
+    if a.palette:
+        pal, lab = snap_to_palette(cols, [h.strip() for h in a.palette.split(",") if h.strip()])
+        report["palette_source"] = "given"
+    else:
+        pal, lab = kmeans(cols, a.colors)
 
     nbr = [set() for _ in me.polygons]
     edge_faces = {}
