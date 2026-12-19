@@ -233,6 +233,7 @@ def main(argv: list[str] | None = None) -> int:
     p_bk.add_argument("--name", default="Kit")
     p_bk.add_argument("--texture", type=int, default=1024)
     p_bk.add_argument("--bevel", action="store_true", help="keep box edge bevels (hero props seen up close)")
+    p_bk.add_argument("--tiling", action="store_true", help="one mesh per colour repeating one panel overlay; sharp at any size")
     p_bk.add_argument("--blocks", default=None)
 
     p_mr = sub.add_parser("mesh-reshape", help="Scale parts (head, muzzle) by box regions and lower triangles with a texture rebake")
@@ -545,7 +546,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(brick_tools.export(args.spec, args.output_dir, args.texture, args.blocks, args.lite, args.no_bevel), indent=2))
     elif args.cmd == "brick-kit":
         import brick_tools
-        print(json.dumps(brick_tools.kit(args.specs, args.output_dir, args.name, args.texture, args.bevel, args.blocks), indent=2))
+        print(json.dumps(brick_tools.kit(args.specs, args.output_dir, args.name, args.texture, args.bevel, args.blocks, args.tiling), indent=2))
     elif args.cmd == "mesh-reshape":
         import mesh_reshape
         print(json.dumps(mesh_reshape.reshape(args.mesh, args.spec, args.output_dir, name=args.name), indent=2))

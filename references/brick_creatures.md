@@ -143,26 +143,48 @@ python scripts/forge_cli.py brick-export kitsune.json mesh/                  # o
 
 ## Props and scenery kits (`brick-kit`)
 Static props in a brick game use the same spec format and builder, so they match the creatures. Worked example:
-`creatures/examples/brick_props.py` writes a crate, lantern, fence piece, rock and tree on one palette.
+`creatures/examples/brick_props.py` (crate stack, stone lantern, 8-stud fence bay, rock cluster, barrel).
 
 ```powershell
 python scripts/creatures/examples/brick_props.py props/
-python scripts/forge_cli.py brick-kit props/ kit_out/ --name TownKit
+python scripts/forge_cli.py brick-kit props/ kit_out/ --tiling
 ```
-- One mesh per prop (`<Prop>.glb`, pivot at the bottom centre) and one shared texture (`TownKit.png`) for the
-  whole kit. Upload the texture once and set it as `TextureID` on every prop, so the kit costs one texture's
-  memory, and copies of the same mesh can be drawn together.
-- Parts with `emit` of 0.25 or more go into `<Prop>_glow.glb`: make it a Neon MeshPart in the colour
-  `kit.json` gives.
+
+### What makes a prop look finished (measured against a shipped game's set)
+A first kit at the same triangle cost looked like toys next to the game's own props. The difference was
+composition, not detail budget:
+- **Real size.** Design with one unit = one stud and check against the 5-stud player: a tree around 20 studs,
+  a rock 7 to 8 wide, a fence bay 8 long. Toy-sized props read as cheap.
+- **Turned pieces.** Half or more of the blocks turned a few degrees (yaw for clumps and stones, a lean for
+  posts and branches). Everything square and centred reads as a placeholder.
+- **Two or three shades per material** (`rock`, `rockl`, `rockd`) instead of one colour each.
+- **Small accents**: moss with studs, pebbles, a grass tuft, flowers, rope, a vine.
+- `report()` lists `coplanar_faces`: blocks whose faces lie in one plane, face the same way and overlap.
+  They z-fight in Roblox and render as black patches. Shorten one, or make it a hair taller (0.01).
+
+### Two export modes
+| | `--tiling` (default for props) | atlas (no flag) |
+|---|---|---|
+| Meshes per prop | one per colour (about 8 to 14) | one, plus `_glow` |
+| Texture | one 256 px `panel_overlay.png` for every prop | one baked atlas for the kit |
+| Panels on big props | sharp at any size (the tile repeats) | blur once a panel gets under 24 px |
+| In Studio | `TextureID` = the overlay, `MeshPart.Color` = the piece colour | `TextureID` = the atlas |
+
+- Tiling suits anything larger than a crate and any kit that keeps growing. The overlay is dark seams on a
+  transparent background, so the colour shows through; one upload serves every prop in the game. Pieces
+  without panels (`_plain`) take only `Color`.
+- Atlas suits a handful of small props: one mesh each, but `kit.json` reports `px_per_panel_min` and warns
+  under 24 px. A shipped game's nature set (20-stud trees) got 8 px per panel at 1024 in one atlas.
+- Glow parts (`emit` 0.25 or more) become `<Prop>_glow.glb`, a Neon MeshPart in the colour `kit.json` gives.
 - Buried faces are dropped and studs are 8-sided. Box bevels are off unless `--bevel` or the spec sets
-  `"bevel": true` (hero pieces seen up close). The example kit is 916 triangles for all five props.
+  `"bevel": true`.
 - Budgets: small clutter 100 to 400 triangles, normal props up to about 1,000, landmarks up to 2,500
-  (`brick-kit` warns above that).
-- `kit.json` reports `px_per_stud` and the smallest panel size in pixels. Below 24 px a panel blurs: raise
-  `--texture` (Roblox shows at most 1024) or split the kit into two textures. The example gets 31 px per panel.
+  (`brick-kit` warns above that). The example kit is 264 to 472 per prop.
 - Keep one-box floors, walls and platforms as Parts with the panel MaterialVariant; a mesh gains nothing there.
+  Props of about 10 to 30 Parts are also fine left as Parts; convert the heavy ones (a 236-Part campfire).
 - Props whose length changes (fences of any length, stairs, bridges) can be built with Studio's
   `generate_procedural_model` instead, so they stretch without new meshes.
 - In Studio: RenderFidelity Automatic, CollisionFidelity Box; for small clutter also CanCollide, CanTouch,
   CanQuery and CastShadow off. Check `kit_lineup.png` (props next to a 5-stud player) before uploading.
-
+- Not yet confirmed in Studio: that UVs beyond 0 to 1 repeat on a MeshPart and that `Color` shows through the
+  overlay's transparent pixels. Test one piece before importing a whole kit.

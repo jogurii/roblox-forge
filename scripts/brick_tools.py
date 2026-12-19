@@ -85,21 +85,21 @@ def export(spec: str, out_dir: str, texture: int = 1024, blocks: Optional[str] =
 
 
 def kit(specs: List[str], out_dir: str, name: str = "Kit", texture: int = 1024, bevel: bool = False,
-        blocks: Optional[str] = None, timeout: float = 2400.0) -> Dict[str, Any]:
+        blocks: Optional[str] = None, tiling: bool = False, timeout: float = 2400.0) -> Dict[str, Any]:
     paths = [str(Path(p).resolve()) for p in specs]
     missing = [p for p in paths if not Path(p).exists()]
     if missing:
         return {"ok": False, "error": f"not found: {missing}"}
     out = Path(out_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    args = [str(out)] + paths + ["--name", name, "--texture", str(texture)] + (["--bevel"] if bevel else [])
+    args = [str(out)] + paths + ["--name", name, "--texture", str(texture)] + (["--bevel"] if bevel else []) + (["--tiling"] if tiling else [])
     args += ["--blocks", str(Path(blocks).resolve())] if blocks else []
     res = _run_bpy("brick_kit_export.py", args, "KIT_EXPORT_JSON", out, timeout)
     if res.get("ok"):
         res["out_dir"] = str(out)
-        if res.get("px_per_panel_min", 99) < 24:
-            res["texture_warning"] = ("panels get fewer than 24 px: raise --texture or split the kit "
-                                      "into two textures")
+        if (res.get("px_per_panel_min") or 99) < 24:
+            res["texture_warning"] = ("panels get fewer than 24 px: use --tiling (panels repeat, "
+                                      "sharp at any size) or raise --texture")
         heavy = [k for k, v in res["props"].items() if v > 2500]
         if heavy:
             res["warning"] = f"over 2,500 triangles: {heavy}; split them or drop detail"

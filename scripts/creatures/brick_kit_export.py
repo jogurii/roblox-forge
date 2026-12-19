@@ -7,6 +7,10 @@ Each spec is one static prop in the block_creature.py format (groups are ignored
 dropped and studs are 8-sided; box bevels are off unless --bevel or the spec says "bevel": true.
 Writes <Kit>.png, kit.json (triangles, size in studs, glow colour per prop) and kit_lineup.png (all props
 with the baked texture next to a 5-stud player).
+--tiling: no baked atlas. Each prop becomes one mesh per colour (<Prop>/<Prop>_<colour>.glb) whose UVs repeat
+the panel tile, so panels stay sharp at any prop size. Every panelled mesh uses the same panel_overlay.png
+(dark seams on a transparent background) as TextureID, and MeshPart.Color gives the colour through the
+transparent parts. kit.json lists each piece with its colour and whether it takes the overlay.
 """
 import argparse
 import glob
@@ -23,6 +27,7 @@ ap.add_argument("specs", nargs="+")
 ap.add_argument("--name", default="Kit")
 ap.add_argument("--texture", type=int, default=1024)
 ap.add_argument("--bevel", action="store_true")
+ap.add_argument("--tiling", action="store_true")
 ap.add_argument("--blocks", default=os.path.join(HERE, "block_creature.py"))
 a = ap.parse_args(argv)
 out_dir = os.path.abspath(a.out_dir)
@@ -65,6 +70,8 @@ def build_prop(spec):
                         m.segments = 1
                     else:
                         ob.modifiers.remove(m)
+            ob["col"], ob["tiled"] = list(c), bool(tiles)
+            ob["cname"] = p["color"] if isinstance(p["color"], str) else "c%d" % (hash(tuple(c)) % 1000)
             if emit >= 0.25:
                 glow.append(ob)
                 glow_col = glow_col or c
@@ -73,7 +80,9 @@ def build_prop(spec):
                 ob["occ"] = [v * s / 2 for v in p["size"]]
             body.append(ob)
             if p.get("studs"):
-                body += lite_studs(wpos, p["size"], rot, ns["material"](c, False, 0), tu, s)
+                for st in lite_studs(wpos, p["size"], rot, ns["material"](c, False, 0), tu, s):
+                    st["col"], st["tiled"], st["cname"] = list(c), False, ob["cname"]
+                    body.append(st)
     return body, glow, glow_col
 
 
@@ -100,13 +109,24 @@ for path in paths:
     bpy.context.view_layer.objects.active = (body + glow)[0]
     bpy.ops.object.convert(target="MESH")
     buried = drop_buried_faces(body)
-    main = join(body, spec["name"])
+    pieces = []
+    if a.tiling:
+        keys = {}
+        for o in body:
+            keys.setdefault((o["cname"], o["tiled"]), []).append(o)
+        for (cn, tiled), obs in keys.items():
+            col, label = list(obs[0]["col"]), f'{spec["name"]}_{cn}' + ("" if tiled else "_plain")
+            pieces.append({"ob": join(obs, label), "color": col, "panels": tiled, "file": label})
+        main = None
+    else:
+        main = join(body, spec["name"])
     gl = join(glow, spec["name"] + "_glow") if glow else None
-    pts = [o.matrix_world @ Vector(c) for o in [main] + ([gl] if gl else []) for c in o.bound_box]
+    allobs = [pc["ob"] for pc in pieces] + ([main] if main else []) + ([gl] if gl else [])
+    pts = [o.matrix_world @ v.co for o in allobs for v in o.data.vertices]
     lo = Vector([min(p[i] for p in pts) for i in range(3)])
     hi = Vector([max(p[i] for p in pts) for i in range(3)])
     base = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))
-    for o in [main] + ([gl] if gl else []):
+    for o in allobs:
         scene.cursor.location = base
         bpy.ops.object.select_all(action="DESELECT")
         o.select_set(True)
@@ -114,99 +134,151 @@ for path in paths:
         bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
         o.location = o.location - base
-    props.append({"panel_studs": spec.get("tile", 2.0) * spec["height_studs"] / spec["units_tall"], "name": spec["name"], "main": main, "glow": gl, "glow_color": glow_col, "buried": buried,
+    props.append({"panel_studs": spec.get("tile", 2.0) * spec["height_studs"] / spec["units_tall"], "name": spec["name"], "main": main, "pieces": pieces, "glow": gl, "glow_color": glow_col, "buried": buried,
                   "size": [round(v, 2) for v in (hi - lo)]})
 
-# one atlas for every prop
-mains = [p["main"] for p in props]
-for ob in mains:
-    me = ob.data
-    (me.uv_layers.get("UVMap") or me.uv_layers[0]).active_render = True
-    me.uv_layers.active = me.uv_layers.new(name="Atlas")
-bpy.ops.object.select_all(action="DESELECT")
-for ob in mains:
-    ob.select_set(True)
-bpy.context.view_layer.objects.active = mains[0]
-bpy.ops.object.mode_set(mode="EDIT")
-bpy.ops.mesh.select_all(action="SELECT")
-bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.003)
-bpy.ops.object.mode_set(mode="OBJECT")
-uv_area = area3d = 0.0
-for ob in mains:
-    me = ob.data
-    uvs = me.uv_layers["Atlas"].data
-    for poly in me.polygons:
-        area3d += poly.area
-        pts = [uvs[i].uv for i in poly.loop_indices]
-        uv_area += abs(sum(pts[i].x * pts[i - 1].y - pts[i - 1].x * pts[i].y for i in range(len(pts)))) / 2
-PX_PER_STUD = round(math.sqrt(uv_area / max(area3d, 1e-9)) * a.texture, 1)
+def tiling_export():
+    import numpy as np
+    tile = np.array(ns["tile"], dtype=np.float32)
+    ov = np.zeros((tile.shape[0], tile.shape[1], 4), np.float32)
+    ov[..., 3] = np.clip(1.0 - tile, 0, 1) * 1.15
+    img = bpy.data.images.new("panel_overlay", tile.shape[1], tile.shape[0], alpha=True)
+    img.pixels = ov.ravel().tolist()
+    img.filepath_raw = os.path.join(out_dir, "panel_overlay.png")
+    img.file_format = "PNG"
+    img.save()
+    report = {"mode": "tiling", "overlay": "panel_overlay.png", "props": {}}
+    for p in props:
+        os.makedirs(os.path.join(out_dir, p["name"]), exist_ok=True)
+        entry = {"size_studs": p["size"], "buried_faces_removed": p["buried"], "pieces": []}
+        for pc in p["pieces"]:
+            me = pc["ob"].data
+            for poly in me.polygons:
+                poly.use_smooth = False
+            pc["tris"] = sum(len(q.vertices) - 2 for q in me.polygons)
+            entry["pieces"].append({"file": f'{p["name"]}/{pc["file"]}.glb', "color": [round(v, 3) for v in pc["color"]],
+                                    "TextureID": "panel_overlay" if pc["panels"] else None, "tris": pc["tris"]})
+            bpy.ops.object.select_all(action="DESELECT")
+            pc["ob"].select_set(True)
+            bpy.ops.export_scene.gltf(filepath=os.path.join(out_dir, p["name"], pc["file"] + ".glb"),
+                                      export_format="GLB", use_selection=True, export_materials="NONE")
+        entry["tris"] = sum(pc["tris"] for pc in p["pieces"])
+        entry["meshes"] = len(p["pieces"])
+        if p["glow"]:
+            g = p["glow"].data
+            entry["glow"] = {"file": f'{p["name"]}/{p["name"]}_glow.glb', "color": p["glow_color"], "material": "Neon",
+                             "tris": sum(len(q.vertices) - 2 for q in g.polygons)}
+            bpy.ops.object.select_all(action="DESELECT")
+            p["glow"].select_set(True)
+            bpy.ops.export_scene.gltf(filepath=os.path.join(out_dir, p["name"], p["name"] + "_glow.glb"),
+                                      export_format="GLB", use_selection=True, export_materials="NONE")
+            entry["meshes"] += 1
+        report["props"][p["name"]] = entry
+    tris = [v["tris"] + v.get("glow", {}).get("tris", 0) for v in report["props"].values()]
+    report["tris_total"], report["tris_max"] = sum(tris), max(tris)
+    report["studio"] = {"TextureID": "upload panel_overlay.png once; set it on every piece with TextureID, "
+                                     "and MeshPart.Color to the piece colour",
+                        "RenderFidelity": "Automatic", "CollisionFidelity": "Box",
+                        "small clutter": "CanCollide/CanTouch/CanQuery false, CastShadow false"}
+    json.dump(report, open(os.path.join(out_dir, "kit.json"), "w"), indent=1)
+    return report
 
-scene.render.engine = "CYCLES"
-scene.cycles.samples = 8
-try:
-    prefs = bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type = "CUDA"
-    prefs.get_devices()
-    for d in prefs.devices:
-        d.use = True
-    scene.cycles.device = "GPU"
-except Exception as e:
-    print("GPU setup failed, using CPU:", e)
-img = bpy.data.images.new(a.name, a.texture, a.texture)
-for m in {m for ob in mains for m in ob.data.materials}:
-    t = m.node_tree.nodes.new("ShaderNodeTexImage")
-    t.image = img
-    m.node_tree.nodes.active = t
-bpy.ops.object.bake(type="DIFFUSE", pass_filter={"COLOR"}, margin=4, use_clear=True)
-img.filepath_raw = os.path.join(out_dir, a.name + ".png")
-img.file_format = "PNG"
-img.save()
 
-kit_mat = bpy.data.materials.new(a.name)
-kit_mat.use_nodes = True
-bsdf = next(n for n in kit_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-bsdf.inputs["Roughness"].default_value = 0.42
-tn = kit_mat.node_tree.nodes.new("ShaderNodeTexImage")
-tn.image = img
-kit_mat.node_tree.links.new(tn.outputs["Color"], bsdf.inputs["Base Color"])
-report = {"texture": a.name + ".png", "props": {}}
-for p in props:
-    me = p["main"].data
-    me.materials.clear()
-    me.materials.append(kit_mat)
-    for uv in [u for u in me.uv_layers if u.name != "Atlas"]:
-        me.uv_layers.remove(uv)
-    for poly in me.polygons:
-        poly.use_smooth = False
-    entry = {"tris": sum(len(q.vertices) - 2 for q in me.polygons), "size_studs": p["size"],
-             "buried_faces_removed": p["buried"], "file": p["name"] + ".glb"}
-    if p["glow"]:
-        g = p["glow"].data
-        gm = bpy.data.materials.new(p["name"] + "_glow")
-        gm.use_nodes = True
-        gb = next(n for n in gm.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-        lin = [v ** 2.2 for v in p["glow_color"]]
-        gb.inputs["Base Color"].default_value = (*lin, 1)
-        gb.inputs["Emission Color"].default_value = (*lin, 1)
-        gb.inputs["Emission Strength"].default_value = 2.0
-        g.materials.clear()
-        g.materials.append(gm)
-        entry["glow"] = {"file": p["name"] + "_glow.glb", "tris": sum(len(q.vertices) - 2 for q in g.polygons),
-                         "color": p["glow_color"], "material": "Neon"}
-    report["props"][p["name"]] = entry
-    for ob, fname in [(p["main"], p["name"])] + ([(p["glow"], p["name"] + "_glow")] if p["glow"] else []):
-        bpy.ops.object.select_all(action="DESELECT")
+if a.tiling:
+    report = tiling_export()
+    PX_PER_STUD = None
+else:
+    # one atlas for every prop
+    mains = [p["main"] for p in props]
+    for ob in mains:
+        me = ob.data
+        (me.uv_layers.get("UVMap") or me.uv_layers[0]).active_render = True
+        me.uv_layers.active = me.uv_layers.new(name="Atlas")
+    bpy.ops.object.select_all(action="DESELECT")
+    for ob in mains:
         ob.select_set(True)
-        bpy.ops.export_scene.gltf(filepath=os.path.join(out_dir, fname + ".glb"), export_format="GLB",
-                                  use_selection=True, export_materials="NONE")
-tris = [v["tris"] + v.get("glow", {}).get("tris", 0) for v in report["props"].values()]
-report["tris_total"], report["tris_max"] = sum(tris), max(tris)
-report["px_per_stud"] = PX_PER_STUD
-report["px_per_panel_min"] = round(PX_PER_STUD * min(p["panel_studs"] for p in props), 1)
-report["studio"] = {"TextureID": f"upload {a.name}.png once, use it on every prop",
-                    "RenderFidelity": "Automatic", "CollisionFidelity": "Box",
-                    "small clutter": "CanCollide/CanTouch/CanQuery false, CastShadow false"}
-json.dump(report, open(os.path.join(out_dir, "kit.json"), "w"), indent=1)
+    bpy.context.view_layer.objects.active = mains[0]
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.003)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    uv_area = area3d = 0.0
+    for ob in mains:
+        me = ob.data
+        uvs = me.uv_layers["Atlas"].data
+        for poly in me.polygons:
+            area3d += poly.area
+            pts = [uvs[i].uv for i in poly.loop_indices]
+            uv_area += abs(sum(pts[i].x * pts[i - 1].y - pts[i - 1].x * pts[i].y for i in range(len(pts)))) / 2
+    PX_PER_STUD = round(math.sqrt(uv_area / max(area3d, 1e-9)) * a.texture, 1)
+
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 8
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        prefs.compute_device_type = "CUDA"
+        prefs.get_devices()
+        for d in prefs.devices:
+            d.use = True
+        scene.cycles.device = "GPU"
+    except Exception as e:
+        print("GPU setup failed, using CPU:", e)
+    img = bpy.data.images.new(a.name, a.texture, a.texture)
+    for m in {m for ob in mains for m in ob.data.materials}:
+        t = m.node_tree.nodes.new("ShaderNodeTexImage")
+        t.image = img
+        m.node_tree.nodes.active = t
+    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"COLOR"}, margin=4, use_clear=True)
+    img.filepath_raw = os.path.join(out_dir, a.name + ".png")
+    img.file_format = "PNG"
+    img.save()
+
+    kit_mat = bpy.data.materials.new(a.name)
+    kit_mat.use_nodes = True
+    bsdf = next(n for n in kit_mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Roughness"].default_value = 0.42
+    tn = kit_mat.node_tree.nodes.new("ShaderNodeTexImage")
+    tn.image = img
+    kit_mat.node_tree.links.new(tn.outputs["Color"], bsdf.inputs["Base Color"])
+    report = {"texture": a.name + ".png", "props": {}}
+    for p in props:
+        me = p["main"].data
+        me.materials.clear()
+        me.materials.append(kit_mat)
+        for uv in [u for u in me.uv_layers if u.name != "Atlas"]:
+            me.uv_layers.remove(uv)
+        for poly in me.polygons:
+            poly.use_smooth = False
+        entry = {"tris": sum(len(q.vertices) - 2 for q in me.polygons), "size_studs": p["size"],
+                 "buried_faces_removed": p["buried"], "file": p["name"] + ".glb"}
+        if p["glow"]:
+            g = p["glow"].data
+            gm = bpy.data.materials.new(p["name"] + "_glow")
+            gm.use_nodes = True
+            gb = next(n for n in gm.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+            lin = [v ** 2.2 for v in p["glow_color"]]
+            gb.inputs["Base Color"].default_value = (*lin, 1)
+            gb.inputs["Emission Color"].default_value = (*lin, 1)
+            gb.inputs["Emission Strength"].default_value = 2.0
+            g.materials.clear()
+            g.materials.append(gm)
+            entry["glow"] = {"file": p["name"] + "_glow.glb", "tris": sum(len(q.vertices) - 2 for q in g.polygons),
+                             "color": p["glow_color"], "material": "Neon"}
+        report["props"][p["name"]] = entry
+        for ob, fname in [(p["main"], p["name"])] + ([(p["glow"], p["name"] + "_glow")] if p["glow"] else []):
+            bpy.ops.object.select_all(action="DESELECT")
+            ob.select_set(True)
+            bpy.ops.export_scene.gltf(filepath=os.path.join(out_dir, fname + ".glb"), export_format="GLB",
+                                      use_selection=True, export_materials="NONE")
+    tris = [v["tris"] + v.get("glow", {}).get("tris", 0) for v in report["props"].values()]
+    report["tris_total"], report["tris_max"] = sum(tris), max(tris)
+    report["px_per_stud"] = PX_PER_STUD
+    report["px_per_panel_min"] = round(PX_PER_STUD * min(p["panel_studs"] for p in props), 1)
+    report["studio"] = {"TextureID": f"upload {a.name}.png once, use it on every prop",
+                        "RenderFidelity": "Automatic", "CollisionFidelity": "Box",
+                        "small clutter": "CanCollide/CanTouch/CanQuery false, CastShadow false"}
+    json.dump(report, open(os.path.join(out_dir, "kit.json"), "w"), indent=1)
+
 
 # lineup with a 5-stud player
 world = bpy.data.worlds.new("W")
@@ -222,7 +294,7 @@ x = 0.0
 for p in props:
     w = p["size"][0]
     x += w / 2
-    for ob in [p["main"]] + ([p["glow"]] if p["glow"] else []):
+    for ob in [pc["ob"] for pc in p["pieces"]] + ([p["main"]] if p["main"] else []) + ([p["glow"]] if p["glow"] else []):
         ob.location.x += x
     x += w / 2 + 1.5
 ns["player"](x + 1.0, 1.0)
@@ -253,6 +325,9 @@ scene.render.filepath = os.path.join(out_dir, "kit_lineup.png")
 bpy.ops.render.render(write_still=True)
 print("KIT_EXPORT_JSON", json.dumps({"props": {k: v["tris"] + v.get("glow", {}).get("tris", 0)
                                                for k, v in report["props"].items()},
-                                     "tris_total": report["tris_total"], "texture": report["texture"],
-                                     "px_per_stud": report["px_per_stud"],
-                                     "px_per_panel_min": report["px_per_panel_min"]}))
+                                     "tris_total": report["tris_total"], "texture": report.get("texture", report.get("overlay")),
+                                     "mode": report.get("mode", "atlas"),
+                                     "meshes": {k: v.get("meshes", 1 + bool(v.get("glow")))
+                                                for k, v in report["props"].items()},
+                                     "px_per_stud": report.get("px_per_stud"),
+                                     "px_per_panel_min": report.get("px_per_panel_min")}))

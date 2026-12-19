@@ -361,11 +361,76 @@ class Spec:
                     lo[i], hi[i] = min(lo[i], xs[i] - r), max(hi[i], xs[i] + r)
         return lo, hi
 
+    def coplanar_faces(self, tol=0.004, min_area=0.05):
+        """Pairs of boxes whose faces lie in one plane, face the same way and overlap by more than min_area
+        without a third box covering the spot. They z-fight in Roblox and show black seams in renders.
+        Covers boxes turned only about z (compared in a shared frame when both turn the same) and skips
+        faces on the ground (z = 0)."""
+        boxes = []
+        for p in self.parts:
+            if p.get("shape", "box") != "box":
+                continue
+            rx, ry, rz = p.get("rot") or (0, 0, 0)
+            if abs(rx) > 0.01 or abs(ry) > 0.01:
+                continue
+            for k, x in enumerate([p["pos"][0], -p["pos"][0]] if p.get("mirror") else [p["pos"][0]]):
+                boxes.append((p["name"], (x, p["pos"][1], p["pos"][2]), p["size"], -rz if k else rz))
+
+        def frame(c, a):
+            t = math.radians(-a)
+            return (c[0] * math.cos(t) - c[1] * math.sin(t), c[0] * math.sin(t) + c[1] * math.cos(t), c[2])
+
+        def inside(pt, c, sz, a):
+            q, cc = frame(pt, a), frame(c, a)
+            return all(abs(q[k] - cc[k]) < sz[k] / 2 - tol for k in range(3))
+
+        hits = []
+        for i in range(len(boxes)):
+            n1, c1, s1, a1 = boxes[i]
+            for j in range(i + 1, len(boxes)):
+                n2, c2, s2, a2 = boxes[j]
+                same = abs((a1 - a2 + 180) % 360 - 180) < 0.01
+                axes = (0, 1, 2) if same else (2,)
+                f1, f2 = (frame(c1, a1), frame(c2, a1)) if same else (c1, c2)
+                for ax in axes:
+                    others = [k for k in range(3) if k != ax]
+                    if same:
+                        ov = [min(f1[k] + s1[k] / 2, f2[k] + s2[k] / 2) - max(f1[k] - s1[k] / 2, f2[k] - s2[k] / 2)
+                              for k in others]
+                        if min(ov) <= 0 or ov[0] * ov[1] < min_area:
+                            continue
+                    elif math.dist([c1[k] for k in others], [c2[k] for k in others]) >= \
+                            (max(s1[0], s1[1]) + max(s2[0], s2[1])) * 0.35:
+                        continue
+                    found = False
+                    for d in (-1, 1):
+                        plane = f1[ax] + d * s1[ax] / 2
+                        if abs(plane - (f2[ax] + d * s2[ax] / 2)) >= tol or (ax == 2 and abs(plane) < tol):
+                            continue
+                        mid = [(c1[k] + c2[k]) / 2 for k in range(3)]
+                        if ax == 2:
+                            mid[2] = plane
+                        else:
+                            m = list(frame(mid, a1)); m[ax] = plane
+                            t = math.radians(a1)
+                            mid = [m[0] * math.cos(t) - m[1] * math.sin(t), m[0] * math.sin(t) + m[1] * math.cos(t), m[2]]
+                        if not any(inside(mid, c3, s3, a3) for n3, c3, s3, a3 in boxes if n3 not in (n1, n2)):
+                            hits.append(f"{n1} / {n2}")
+                            found = True
+                            break
+                    if found:
+                        break
+        return hits
+
     def report(self):
         lo, hi = self.bounds()
         missing = sorted({p["color"] for p in self.parts if isinstance(p["color"], str)} - set(self.colors))
-        return {"spec_parts": len(self.parts), "roblox_parts": self.roblox_part_count(),
-                "size_units": [round(hi[i] - lo[i], 1) for i in range(3)], "missing_colors": missing}
+        out = {"spec_parts": len(self.parts), "roblox_parts": self.roblox_part_count(),
+               "size_units": [round(hi[i] - lo[i], 1) for i in range(3)], "missing_colors": missing}
+        cop = self.coplanar_faces()
+        if cop:
+            out["coplanar_faces"] = cop[:6] + ([f"... {len(cop) - 6} more"] if len(cop) > 6 else [])
+        return out
 
     def to_dict(self):
         d = {"name": self.name, "height_studs": self.height_studs, "units_tall": self.units_tall, "tile": self.tile,
@@ -394,6 +459,20 @@ if __name__ == "__main__":
         R = mm(Rz, mm(Ry, Rx))
         zc = V(R[0][2], R[1][2], R[2][2])
         assert (zc - V(*d).norm()).length() < 2e-4, (d, zc)
+    t = Spec("Flat", 4, 2, colors={"a": [1, 1, 1]})
+    t.part("A", (0, 0, 1), (2, 2, 1), "a")
+    t.part("B", (0.5, 0, 1), (2, 2, 1), "a", rot=(0, 0, 45))
+    t.part("C", (5, 0, 1), (2, 2, 1.2), "a")
+    t.part("D", (0, 0, 2.0), (1, 1, 1), "a")
+    assert t.coplanar_faces() == ["A / B"], t.coplanar_faces()
+    t = Spec("Rails", 4, 2, colors={"a": [1, 1, 1]})
+    t.part("RailA", (-1.8, -0.36, 1), (3.9, 0.2, 0.4), "a")
+    t.part("RailB", (1.8, -0.36, 1), (3.9, 0.2, 0.4), "a")
+    t.part("SlatA", (0, 3, 1), (1, 1, 0.2), "a", rot=(0, 0, 30))
+    t.part("SlatB", (1.1, 3, 1), (1, 1, 0.2), "a", rot=(0, 0, 30))
+    t.part("Lid0", (6, 0, 1), (2, 0.8, 0.2), "a")
+    t.part("Lid45", (6, 0, 1), (2, 0.8, 0.2), "a", rot=(0, 0, 45))
+    assert t.coplanar_faces() == ["RailA / RailB", "Lid0 / Lid45"], t.coplanar_faces()
     for ex in EXPRESSIONS:
         f = Spec("Face", 10, 3, colors={k: [0, 0, 0] for k in ("fur", "white", "iris", "black", "red", "dark")})
         f.face(ex, (2, -3, 6), 2, 1.6, -3, (0, -4, 4), 1.4)
