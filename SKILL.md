@@ -149,6 +149,9 @@ Every rung produces options for the owner, not a final pick (see "The owner pick
 2. **Generate in Studio:** `generate_mesh`, `generate_texture`, `generate_material`,
    `generate_procedural_model`, `generate_scene`, `generate_animation`, `generate_avatar` (use `async` for long jobs).
 3. **Local AI (Tier 2):** `image-to-3d`, `rig-mesh` (decimate to `<= 8,000` tris and rig), `text-to-motion`, `sfx-batch --mode tier2` and `music` (through the optional `local-ai-forge` skill; `--mode colab` / `--where colab` use a Colab GPU).
+   For a game or a big upgrade that needs several AI assets, note each one in `ai-assets.json` in the project while building,
+   with a placeholder of the same name in Studio, and make them together; meshes wait until their picture is approved
+   (`references/asset-list.md` in the `local-ai-forge` skill). Then run `rig-mesh`, conversion and upload as usual.
 
 **Image-to-3D models (local or Meshy/Tripo)** are for smooth looks, not brick ones; read "When to use this
 route" in the prompt pack before promising likeness. Start from an approved turnaround sheet, not one image
