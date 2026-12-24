@@ -21,7 +21,8 @@ Write a short sound brief and get the owner's yes:
 | Owner's own recordings | owner's | best for a signature material (phone recording of real bricks, etc.) |
 | Code synth (`sfx-batch` presets, tier 1) | ours | UI, pickups, anything that must sit in the key |
 | CC0 packs: [Kenney audio](https://kenney.nl/assets?q=audio) (Interface Sounds, UI Audio, Impact Sounds), OpenGameArt CC0 (e.g. its LEGO brick sounds pack), Freesound with the CC0 filter | CC0 | raw material; layer/pitch it into the palette |
-| Stable Audio Open (local, `--mode tier2`) | Stability AI Community Licence: commercial OK under USD 1M yearly revenue; gated download, owner accepts the terms | AI takes and raw layers (trained largely on Freesound, so closer to game SFX than AudioGen) |
+| Stable Audio 3 Medium (this PC, `--mode tier2`, `local-ai-forge` skill) | Stability AI Community Licence: commercial OK under USD 1M yearly revenue | AI takes and raw layers; stereo, 1 to 3 s per sound |
+| MOSS-SoundEffect v2 (Colab GPU, `--mode colab`, `local-ai-forge` skill) | Apache 2.0, commercial OK | AI takes when the owner wants the stronger model; mono, about 29 s per sound; never runs locally |
 | Sonniss GDC bundles (free, sonniss.com/gameaudiogdc) | royalty-free, commercial use in games, no attribution; no selling/redistributing the sounds as sounds (even edited), no AI training | pro-quality raw layers; upload only as private assets inside your own game, designed into your own sounds; ask Sonniss if unsure |
 | Roblox Creator Store audio | per asset; may be moderated away | placeholder only unless the owner picks it |
 Never: another game's sounds, recognisable franchise sounds or melodies, CC-BY-NC/ND material in a monetised game.
@@ -64,15 +65,16 @@ Save picks (file, source, recipe, licence) as `palette-vN.json`; it is the refer
 Ultra-short clicks (< 50 ms) read lower on the 50 ms loudness window: that is expected, judge them by ear.
 
 ## 3d. Ambience and music
-- Ambience beds: long field recordings from a library (e.g. Sonniss nature exteriors) or Stable Audio takes (up to 47 s),
+- Ambience beds: long field recordings from a library (e.g. Sonniss nature exteriors) or Stable Audio 3 takes (up to 120 s),
   cut to 20-30 s seamless loops with `sfx-loop src out --length 30 --xfade 2 --preview`; aim for `seam_jump` < ~3.
   One bed per area (hub, each route), plus a night variant if the game has day/night.
-- Music: `forge_cli.py music jobs.json out` (ACE-Step 1.5, MIT, instrumental, runs on an 8 GB GPU with CPU offload).
+- Music: `forge_cli.py music jobs.json out` (ACE Music, instrumental, through the `local-ai-forge` skill; commercial use up to USD 500k yearly revenue, with an "ACE Music" link in the product).
+  `--where pc` needs 8 GB VRAM, `--where colab` uses the full-precision model. If one fails, ask the owner before using the other.
   Caption = style, instruments, mood (+ bpm/key fields); never name another game, franchise or composer.
-  - **The 2-3 Instrument Rule (critical for ACE-Step 1.5):** Never cram 5-7 instruments into one prompt — the model layers them all at once and sounds cluttered/random. Pick **2-3 instruments with distinct roles** (1 lead melody + 1 steady chord/pluck bed + optional light pulse), match BPM strictly to gameplay pace (e.g. `75-90 BPM` for chill/cozy puzzle games, not `110+`), and explicitly exclude unwanted instruments (`no guitar, no ukulele, no busy percussion`) when targeting traditional or regional styles so the model does not drift into generic pop.
+  - **The 2-3 Instrument Rule (critical for AI music):** Never cram 5-7 instruments into one prompt — the model layers them all at once and sounds cluttered/random. Pick **2-3 instruments with distinct roles** (1 lead melody + 1 steady chord/pluck bed + optional light pulse), match BPM strictly to gameplay pace (e.g. `75-90 BPM` for chill/cozy puzzle games, not `110+`), and explicitly exclude unwanted instruments (`no guitar, no ukulele, no busy percussion`) when targeting traditional or regional styles so the model does not drift into generic pop.
   - Always listen to generated takes yourself (and let the owner audition) before wiring into the game; check both musical fit and loop seam.
   - Skip the intro and loop on whole bars: `sfx-loop take.wav loop.wav --bpm 112 --bars 16 --start <4 bars> --preview`; `sfx-loop` searches for the real
-    tempo and the best seam (ACE-Step drifted 136 -> 135.06 BPM in testing: a fixed cut stumbled). Still judge by ear.
+    tempo and the best seam (an AI track drifted 136 -> 135.06 BPM in testing: a fixed cut stumbled). Still judge by ear.
 - Music for long sessions: 30 s loops repeat ~100x an hour. Prefer 2-3 min tracks with A/B sections looped at 60-120 s,
   a music volume slider/mute in Settings, and calm vs energetic variants per area. Reuse the game's signature motif across tracks.
 - Overworld feel (a common owner wish): music carries the mood; ambience is a quiet stylized layer (soft bed + sparse cute
@@ -107,4 +109,3 @@ in code (`roblox-audio`).
 - Synth "sound kits": toy-brick (modal plastic clack/snap), mallet instruments tuned to a key, motif/jingle renderer from notes,
   simple creature-voice (formant) synth from a personality line. Current tier-1 presets are generic arcade beeps.
 - CC0 fetcher: download Kenney/OpenGameArt/Freesound-CC0 packs into an audition folder with credits.json filled in.
-- (done) ACE-Step 1.5 music backend (`music`).

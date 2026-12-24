@@ -12,7 +12,7 @@ Architecture:
         * 3D Mesh + Textures : TripoSR (~6 GB VRAM) / Hunyuan3D-2 (~6-8 GB low-VRAM) / Free HF ZeroGPU (`gradio_client`)
         * Universal Auto-Rig : UniRig (8 GB VRAM — bipeds, quadrupeds, bosses, objects)
         * Text-to-Motion     : MoMask (<8 GB VRAM) / HY-Motion-1.0 (offload/ZeroGPU) -> Blender FBX + .rbxmx
-        * Text-to-SFX Audio  : Stable Audio Open 1.0 via diffusers (~6 GB VRAM FP16)
+  - Sound effects and music: the optional local-ai-forge skill (see local_ai_forge.py).
 """
 
 from __future__ import annotations
@@ -23,11 +23,16 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
 
 FORGE_DIR = Path(__file__).resolve().parent
+if str(FORGE_DIR) not in sys.path:
+    sys.path.insert(0, str(FORGE_DIR))
+
+import local_ai_forge  # noqa: E402
 
 
 def get_ai_base_dir() -> Path:
@@ -72,12 +77,14 @@ REPO_SPECS: Dict[str, Dict[str, Any]] = {
         "repo": "https://github.com/VAST-AI-Research/TripoSR.git",
         "dir": "TripoSR",
         "purpose": "Fast Image-to-3D mesh (~6 GB VRAM, 1-2s per mesh)",
+        "image_to_3d_weights": ("stabilityai/TripoSR", "model.ckpt"),
         "vram_gb": 6,
     },
     "hunyuan3d": {
         "repo": "https://github.com/Tencent-Hunyuan/Hunyuan3D-2.git",
         "dir": "Hunyuan3D-2",
         "purpose": "High-detail Image/Text-to-3D + PBR textures (~6-8 GB VRAM w/ low_vram / 2mini)",
+        "image_to_3d_weights": ("tencent/Hunyuan3D-2mini", "hunyuan3d-dit-v2-mini/model.fp16.safetensors"),
         "vram_gb": 8,
     },
     "unirig": {
@@ -92,18 +99,7 @@ REPO_SPECS: Dict[str, Dict[str, Any]] = {
         "purpose": "Text-to-3D Human Motion BVH/FBX (<8 GB VRAM local)",
         "vram_gb": 6,
     },
-    "stable_audio": {
-        "repo": None,  # pip `diffusers` in .venv_ai + gated Hugging Face weights, no git clone
-        "dir": "stable-audio-open",
-        "hf_model": "stabilityai/stable-audio-open-1.0",
-        "purpose": "Local AI Text-to-SFX (Stable Audio Open 1.0 via diffusers, 44.1 kHz stereo, ~6 GB VRAM FP16; "
-                   "Stability AI Community Licence: commercial use OK under USD 1M yearly revenue)",
-        "vram_gb": 6,
-    },
 }
-
-STABLE_AUDIO_MODEL = REPO_SPECS["stable_audio"]["hf_model"]
-STABLE_AUDIO_NEGATIVE = "low quality, muffled, noisy, distorted, room reverb, speech, music"
 
 
 def find_ai_python() -> Optional[Path]:
@@ -344,6 +340,17 @@ def find_kinearc_scripts() -> Dict[str, Any]:
     return {"ready": False, "scripts_dir": None}
 
 
+def _weights_present(repo_id: str, filename: str) -> bool:
+    snapshots = _ai_paths()["hf_home"] / "hub" / f"models--{repo_id.replace('/', '--')}" / "snapshots"
+    return any(snapshots.glob(f"*/{filename}"))
+
+
+def _weights_command(backend: str) -> str:
+    repo_id, filename = REPO_SPECS[backend]["image_to_3d_weights"]
+    include = f"{Path(filename).parent.as_posix()}/config.yaml {filename}" if "/" in filename else f"config.yaml {filename}"
+    return f"$env:HF_HOME = '{_ai_paths()['hf_home']}'; uvx --from huggingface_hub hf download {repo_id} {include}"
+
+
 def check_tier2_status() -> Dict[str, Any]:
     ai_py = find_ai_python()
     gpu = detect_gpu()
@@ -355,39 +362,18 @@ def check_tier2_status() -> Dict[str, Any]:
         repo_path = local_ai_dir / spec["dir"]
         cloned = repo_path.is_dir()
         ready = bool(ai_py and cloned)
-        extra: Dict[str, Any] = {}
-        if key == "stable_audio":
-            # Ready = diffusers importable in .venv_ai AND the gated weights are already in the HF cache.
-            cached = (paths["hf_home"] / "hub" / ("models--" + spec["hf_model"].replace("/", "--"))).is_dir()
-            diffusers_ok = False
-            if ai_py:
-                try:
-                    # find_spec only: a full `import diffusers` can take over a minute cold and caused false "not ready".
-                    probe = ("import importlib.util as u, sys; "
-                             "sys.exit(0 if all(u.find_spec(m) for m in ('diffusers', 'torchsde', 'transformers')) else 1)")
-                    chk = subprocess.run([str(ai_py), "-c", probe], capture_output=True, timeout=60,
-                                         env=_ai_subprocess_env())
-                    diffusers_ok = chk.returncode == 0
-                except Exception:
-                    diffusers_ok = False
-            cloned = cached
-            ready = bool(ai_py and diffusers_ok and cached)
-            extra = {"weights_cached": cached, "diffusers_ok": diffusers_ok,
-                     "next_step": None if ready else
-                     f"accept the licence at https://huggingface.co/{spec['hf_model']}, run `hf auth login` "
-                     f"(paste your own read token), then `hf download {spec['hf_model']}` with HF_HOME set "
-                     "(see `forge_cli.py setup-guide`)"}
         backends[key] = {
-            **extra,
             "installed_repo": cloned,
             "repo_path": str(repo_path),
             "ready": ready,
             "vram_gb_required": spec["vram_gb"],
             "purpose": spec["purpose"],
         }
+        if "image_to_3d_weights" in spec:
+            backends[key]["image_to_3d_ready"] = ready and _weights_present(*spec["image_to_3d_weights"])
 
     return {
-        "mode_default": "auto (uses Tier 2 where ready, seamlessly falls back to Tier 1)",
+        "mode_default": "auto (rig-mesh and text-to-motion use Tier 2 where ready, else Tier 1; image-to-3d uses one named backend or stops)",
         "tier1_ready": True,
         "tier2_base_dir": str(paths["base"]),
         "tier2_venv_ready": ai_py is not None,
@@ -396,12 +382,14 @@ def check_tier2_status() -> Dict[str, Any]:
         "gpu": gpu,
         "local_ai_dir": str(local_ai_dir),
         "backends": backends,
+        "audio_blockers": {kind: local_ai_forge.blockers(kind) for kind in ("sfx", "music")},
+        "pixal3d_blockers": local_ai_forge.blockers("model3d"),
     }
 
 
 def generate_setup_commands(backends: Optional[List[str]] = None) -> Dict[str, Any]:
     """Return exact zero-cost PowerShell commands using `uv` to install optional Tier 2 AI tools cleanly into ROBLOX_FORGE_AI_DIR."""
-    chosen = backends or ["triposr", "momask", "stable_audio"]
+    chosen = backends or ["triposr", "momask"]
     paths = _ai_paths()
     py_exe = paths["venv"] / "Scripts" / "python.exe"
     cmds = [
@@ -419,174 +407,77 @@ def generate_setup_commands(backends: Optional[List[str]] = None) -> Dict[str, A
             spec = REPO_SPECS[b]
             if spec.get("repo"):
                 cmds.append(f"git clone {spec['repo']} '{paths['local_ai'] / spec['dir']}'")
-            elif b == "stable_audio":
-                hf = paths["venv"] / "Scripts" / "hf.exe"
-                cmds += [
-                    f"uv pip install --python '{py_exe}' \"diffusers>=0.30\" transformers accelerate sentencepiece torchsde",
-                    f"# open https://huggingface.co/{spec['hf_model']} and accept the licence (gated), then:",
-                    f"& '{hf}' auth login   # paste YOUR read token yourself; never give it to an AI",
-                    f"& '{hf}' download {spec['hf_model']}",
-                ]
+            if "image_to_3d_weights" in spec:
+                cmds.append(_weights_command(b))
     return {
         "ai_base_dir": str(paths["base"]),
-        "recommended_for_8gb_vram": ["triposr", "momask", "stable_audio"],
+        "recommended_for_8gb_vram": ["triposr", "momask"],
         "optional_universally_rig_any_creature_8gb": ["unirig"],
         "optional_high_detail_mesh_8gb_low_vram": ["hunyuan3d"],
         "install_commands_powershell": cmds,
+        "optional_sfx_and_music": local_ai_forge.HOME_URL,
         "optional_zerogpu_cloud_bridge": "pip install gradio_client",
     }
 
 
-def run_tier2_stable_audio_batch(jobs: List[Dict[str, Any]], out_dir: str, takes: int = 3, seed: int = 1234,
-                                 steps: int = 100, timeout_sec: float = 3600.0) -> List[Dict[str, Any]]:
-    """
-    Load Stable Audio Open ONCE and render `takes` variations per job
-    ({name, prompt, duration, negative_prompt?, steps?}). Writes <out_dir>/<name>_<k>.wav (44.1 kHz, 16-bit stereo)
-    and returns [{name, files:[...]}]. Licence: Stability AI Community Licence (commercial OK under USD 1M revenue).
-    """
-    ai_py = find_ai_python()
-    if not ai_py:
-        raise RuntimeError("Missing Tier 2 CUDA venv (.venv_ai).")
-    out = Path(out_dir).resolve()
-    out.mkdir(parents=True, exist_ok=True)
-    spec = out / "_stable_audio_jobs.json"
-    cached = (_ai_paths()["hf_home"] / "hub" / f"models--{STABLE_AUDIO_MODEL.replace('/', '--')}").is_dir()
-    spec.write_text(json.dumps({"jobs": jobs, "takes": int(takes), "seed": int(seed), "steps": int(steps),
-                                "model": STABLE_AUDIO_MODEL, "negative": STABLE_AUDIO_NEGATIVE,
-                                "local_only": cached}), encoding="utf-8")
-    py_code = f"""
-import json, wave, torch, numpy as np
-from pathlib import Path
-from diffusers import StableAudioPipeline
-spec = json.loads(Path({str(spec)!r}).read_text(encoding="utf-8-sig"))
-out = Path({str(out)!r})
-pipe = StableAudioPipeline.from_pretrained(spec["model"], torch_dtype=torch.float16, local_files_only=bool(spec.get("local_only"))).to("cuda")
-pipe.set_progress_bar_config(disable=True)
-sr = int(pipe.vae.sampling_rate)
-res = []
-for j, job in enumerate(spec["jobs"]):
-    g = torch.Generator("cuda").manual_seed(spec["seed"] + j)
-    audios = pipe(job["prompt"], negative_prompt=job.get("negative_prompt", spec["negative"]),
-                  num_inference_steps=int(job.get("steps", spec["steps"])),
-                  audio_end_in_s=float(job.get("duration") or 2.0),
-                  num_waveforms_per_prompt=spec["takes"], generator=g).audios
-    files = []
-    for k in range(audios.shape[0]):
-        a = audios[k].float().cpu().numpy().T  # (samples, channels)
-        a = a / max(1e-6, float(np.abs(a).max())) * 0.89
-        f = out / f"{{job['name']}}_{{k + 1}}.wav"
-        with wave.open(str(f), "wb") as w:
-            w.setnchannels(a.shape[1]); w.setsampwidth(2); w.setframerate(sr)
-            w.writeframes((a * 32767).astype("<i2").tobytes())
-        files.append(str(f))
-    res.append({{"name": job["name"], "files": files}})
-    print("done", job["name"], flush=True)
-print("@@RESULT@@" + json.dumps(res))
-"""
-    try:
-        proc = _run_isolated_gpu_job([str(ai_py), "-c", py_code], min_free_vram_mb=5200, timeout_sec=timeout_sec)
-    finally:
-        if spec.exists():
-            spec.unlink()
-    if proc.returncode != 0:
-        raise RuntimeError(f"Stable Audio Open batch failed: {proc.stderr[-800:]}")
-    line = [l for l in proc.stdout.splitlines() if l.startswith("@@RESULT@@")]
-    if not line:
-        raise RuntimeError("Stable Audio Open batch produced no result line")
-    return json.loads(line[-1][len("@@RESULT@@"):])
-
-
-def run_tier2_stable_audio(prompt: str, output_path: str, duration: float = 2.0, seed: int = 1234) -> Dict[str, Any]:
-    """One prompt -> one file (.wav/.ogg/.mp3). Prefer `run_tier2_stable_audio_batch` for several sounds: one model load."""
-    out = Path(output_path).resolve()
-    tmp_dir = out.parent / f".{out.stem}_sa_tmp"
-    files = run_tier2_stable_audio_batch([{"name": out.stem, "prompt": prompt, "duration": duration}],
-                                         str(tmp_dir), takes=1, seed=seed)[0]["files"]
-    src = Path(files[0])
-    if out.suffix.lower() == ".wav":
-        src.replace(out)
-    else:
-        import sfx_forge
-        ffmpeg = sfx_forge._find_ffmpeg()
-        if not ffmpeg:
-            out = out.with_suffix(".wav")
-            src.replace(out)
-        else:
-            cmd = [ffmpeg, "-y", "-loglevel", "error", "-i", str(src)]
-            cmd += ["-c:a", "libvorbis", "-q:a", "6"] if out.suffix.lower() == ".ogg" else ["-c:a", "libmp3lame", "-b:a", "192k"]
-            subprocess.run(cmd + [str(out)], check=True)
-            src.unlink()
-    shutil.rmtree(tmp_dir, ignore_errors=True)
-    return {"output_path": str(out), "tier_used": "tier2_stable_audio", "prompt": prompt, "duration_sec": duration}
-
-
-def select_3d_plan(
+def select_3d_backend(
     asset_name: str = "GeneratedModel",
     quality: str = "auto",
     backend: str = "auto",
     mode: str = "auto",
     status: Optional[Dict[str, Any]] = None,
-) -> List[str]:
+) -> str:
     """
-    Decide ordered fallback chain across local & cloud 3D generators based on prompt/asset role,
-    installed Tier 2 repos, and live free GPU VRAM:
-      - quality="hero" / backend="hunyuan3d" -> Hunyuan3D-2mini first (bosses, centerpieces, hero props)
-      - quality="fast" / backend="triposr"   -> TripoSR first (~1-2s, background/batch props)
-      - quality="auto" -> inspects `asset_name` cues (boss/hero/dragon/legendary -> hero; else fast),
-        and steps down cleanly (`hunyuan3d -> triposr -> zerogpu -> tier1_proxy`) if VRAM is tight!
+    Pick the one backend image-to-3d will run. It never moves on to another one by itself:
+      - mode="tier1" -> "tier1_proxy", a placeholder body made in Blender, not a model of the image
+      - backend="zerogpu" -> uploads the image to a public Hugging Face Space, only when asked by name
+      - backend="pixal3d-colab" -> Pixal3D on a Colab GPU through local-ai-forge, only when asked by name
+      - backend or quality names a model (fast = triposr, hero = pixal3d) -> that model or an error
+      - otherwise -> Pixal3D when local-ai-forge has it ready on this PC, else an installed triposr or hunyuan3d
     """
-    st = status or check_tier2_status()
     if mode == "tier1":
-        return ["tier1_proxy"]
-
-    free_vram = int((st.get("gpu") or {}).get("free_vram_mb") or 0)
-    tripo_ok = bool(st["backends"]["triposr"]["ready"])
-    hunyuan_ok = bool(st["backends"]["hunyuan3d"]["ready"])
-    zerogpu_ok = bool(st.get("free_zerogpu_gradio_client"))
-
-    eff_quality = quality
-    if quality == "auto":
-        lower_name = (asset_name or "").lower()
-        hero_cues = ("boss", "hero", "titan", "dragon", "king", "queen", "legend", "mythic", "weapon", "character")
-        eff_quality = "hero" if any(k in lower_name for k in hero_cues) else "fast"
-
-    chain: List[str] = []
+        return "tier1_proxy"
+    st = status or check_tier2_status()
     if backend == "zerogpu":
-        if zerogpu_ok:
-            chain.append("zerogpu")
-    elif backend == "hunyuan3d":
-        if hunyuan_ok:
-            chain.append("hunyuan3d")
-        if mode == "auto":
-            if tripo_ok:
-                chain.append("triposr")
-            if zerogpu_ok:
-                chain.append("zerogpu")
-    elif backend == "triposr":
-        if tripo_ok:
-            chain.append("triposr")
-        if mode == "auto":
-            if hunyuan_ok and free_vram >= 5200:
-                chain.append("hunyuan3d")
-            if zerogpu_ok:
-                chain.append("zerogpu")
-    else:  # backend == "auto"
-        if eff_quality == "hero":
-            if hunyuan_ok and (mode == "tier2" or free_vram >= 5200):
-                chain.append("hunyuan3d")
-            if tripo_ok and (mode == "tier2" or free_vram >= 4400):
-                chain.append("triposr")
-        else:
-            if tripo_ok and (mode == "tier2" or free_vram >= 4400):
-                chain.append("triposr")
-            if hunyuan_ok and (mode == "tier2" or free_vram >= 5200):
-                chain.append("hunyuan3d")
-        if mode == "auto" and zerogpu_ok:
-            chain.append("zerogpu")
+        if mode == "tier2":
+            raise RuntimeError("`--mode tier2` is local only and `--backend zerogpu` is a cloud service. Drop one of them.")
+        if not st.get("free_zerogpu_gradio_client"):
+            raise RuntimeError("`--backend zerogpu` needs `pip install gradio_client`.")
+        return "zerogpu"
 
-    if mode == "auto":
-        chain.append("tier1_proxy")
-    return chain
+    if backend == "pixal3d-colab":
+        blocked = local_ai_forge.blockers("model3d", "colab")
+        if blocked:
+            raise RuntimeError(f"Pixal3D on Colab is not ready: {'; '.join(blocked)}")
+        return backend
+
+    ready = [b for b in ("triposr", "hunyuan3d") if st["backends"][b].get("image_to_3d_ready")]
+    wanted = backend if backend != "auto" else {"fast": "triposr", "hero": "pixal3d"}.get(quality)
+    blocked = st.get("pixal3d_blockers") or []
+    if wanted in (None, "pixal3d") and not blocked:
+        return "pixal3d"
+    if wanted == "pixal3d":
+        raise RuntimeError(f"Pixal3D is not ready on this PC: {'; '.join(blocked)}. `--backend pixal3d-colab` runs it on a Colab GPU.")
+    if wanted is None and ready:
+        hero_cues = ("boss", "hero", "titan", "dragon", "king", "queen", "legend", "mythic", "weapon", "character")
+        preferred = "hunyuan3d" if any(k in (asset_name or "").lower() for k in hero_cues) else "triposr"
+        return preferred if preferred in ready else ready[0]
+    if wanted in ready:
+        return wanted
+
+    if wanted is None:
+        raise RuntimeError(
+            f"No local model is ready for image-to-3d. Best option: Pixal3D through local-ai-forge ({'; '.join(blocked)}). "
+            "Without local AI: use Studio's `generate_mesh`, build it in Blender or from bricks, or import a mesh from another tool. "
+            "From front/left/back views, `views-to-3d` is another local option. "
+            "`--backend zerogpu` uploads the image to a public Hugging Face Space; `--mode tier1` only makes a placeholder body."
+        )
+    missing = wanted
+    if st["backends"][missing]["ready"]:
+        fix = f"The {missing} weights are not downloaded. Get them with: {_weights_command(missing)}"
+    else:
+        fix = f"{missing} is not installed. See `forge_cli.py setup-guide`."
+    raise RuntimeError(f"{fix} Or use `--backend pixal3d` through local-ai-forge ({local_ai_forge.HOME_URL}).")
 
 
 def image_to_3d(
@@ -597,106 +488,75 @@ def image_to_3d(
     rig_type: str = "biped_r15",
     quality: str = "auto",
     backend: str = "auto",
+    faces: int = 8000,
 ) -> Dict[str, Any]:
     """
-    Mixed Tier 1 / Tier 2 Image-to-3D Mesh Dispatcher with automatic Hero vs Fast & Free-VRAM routing:
-      - `quality="hero"` / `backend="hunyuan3d"`: Prefers Hunyuan3D-2mini for detailed bosses/weapons/heroes.
-      - `quality="fast"` / `backend="triposr"`: Prefers TripoSR (~1-2s) for props/collectibles/batches.
-      - Automatically falls back `hunyuan3d -> triposr -> zerogpu -> tier1_proxy` if VRAM is tight!
+    Turn an image into a 3D mesh with the single backend `select_3d_backend` picks.
+    If that backend fails, this raises with the reason instead of trying a different one.
     """
     img = Path(image_path).resolve()
+    if not img.is_file():
+        raise FileNotFoundError(f"Input image not found: {img}")
     out_dir = Path(output_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     status = check_tier2_status()
-    plan = select_3d_plan(asset_name=asset_name, quality=quality, backend=backend, mode=mode, status=status)
-
-    if mode == "tier2" and not any(b in plan for b in ("triposr", "hunyuan3d")):
-        raise RuntimeError(
-            "Tier 2 3D model repo (TripoSR or Hunyuan3D-2) is not ready in `ROBLOX_FORGE_AI_DIR`. "
-            "Run `python forge_cli.py setup-guide` or use `--mode auto` / `--mode tier1`."
-        )
-
-    errors: List[str] = []
+    chosen = select_3d_backend(asset_name=asset_name, quality=quality, backend=backend, mode=mode, status=status)
     ai_py = status.get("tier2_python")
 
-    for step in plan:
-        if step == "triposr" and ai_py:
-            repo = Path(status["backends"]["triposr"]["repo_path"])
-            run_py = repo / "run.py"
-            if run_py.is_file():
-                try:
-                    proc = _run_isolated_gpu_job(
-                        [ai_py, str(run_py), str(img), "--output-dir", str(out_dir)],
-                        min_free_vram_mb=4400,
-                        cwd=repo,
-                        timeout_sec=300.0,
-                    )
-                    if proc.returncode == 0:
-                        return {
-                            "tier_used": "tier2_triposr",
-                            "routing_plan": plan,
-                            "mode_requested": mode,
-                            "output_dir": str(out_dir),
-                            "stdout_tail": proc.stdout[-300:],
-                        }
-                    errors.append(f"triposr: {proc.stderr[-250:]}")
-                except Exception as exc:
-                    errors.append(f"triposr: {exc}")
+    if chosen.startswith("pixal3d"):
+        job = {"name": "model", "kind": "model3d", "image": str(img), "faces": faces}
+        with tempfile.TemporaryDirectory() as tmp:
+            res = local_ai_forge.run([job], tmp, "colab" if chosen.endswith("colab") else "pc", _ai_paths()["base"] / "gpu_slot.lock")
+            glb = out_dir / f"{asset_name}.glb"
+            shutil.move(str(Path(tmp) / res["files"][0]), glb)
+        return {"tier_used": f"local_ai_forge:{chosen}", "mode_requested": mode, "glb_path": str(glb), "faces": faces, "licence": res["licence"]}
 
-        elif step == "hunyuan3d" and ai_py:
-            repo = Path(status["backends"]["hunyuan3d"]["repo_path"])
-            out_glb = out_dir / f"{asset_name}_hunyuan3d.glb"
-            hy_code = (
-                f"import sys; sys.path.insert(0, {str(repo)!r}); "
-                "from PIL import Image; from hy3dgen.shapegen import Hunyuan3DDiTFlowMatchingPipeline; "
-                "pipe = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained('tencent/Hunyuan3D-2mini', subfolder='hunyuan3d-dit-v2-mini'); "
-                f"img = Image.open({str(img)!r}).convert('RGBA'); mesh = pipe(image=img)[0]; mesh.export({str(out_glb)!r})"
-            )
-            try:
-                proc = _run_isolated_gpu_job([ai_py, "-c", hy_code], min_free_vram_mb=5200, cwd=repo, timeout_sec=420.0)
-                if proc.returncode == 0 and out_glb.is_file():
-                    return {
-                        "tier_used": "tier2_hunyuan3d_2mini",
-                        "routing_plan": plan,
-                        "mode_requested": mode,
-                        "glb_path": str(out_glb),
-                    }
-                errors.append(f"hunyuan3d: {proc.stderr[-250:]}")
-            except Exception as exc:
-                errors.append(f"hunyuan3d: {exc}")
+    if chosen == "triposr":
+        repo = Path(status["backends"]["triposr"]["repo_path"])
+        proc = _run_isolated_gpu_job(
+            [ai_py, str(repo / "run.py"), str(img), "--output-dir", str(out_dir)],
+            min_free_vram_mb=4400,
+            cwd=repo,
+            timeout_sec=300.0,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"triposr failed: {proc.stderr[-600:]}")
+        return {
+            "tier_used": "tier2_triposr",
+            "mode_requested": mode,
+            "output_dir": str(out_dir),
+            "stdout_tail": proc.stdout[-300:],
+        }
 
-        elif step == "zerogpu":
-            from gradio_client import Client, handle_file
+    if chosen == "hunyuan3d":
+        repo = Path(status["backends"]["hunyuan3d"]["repo_path"])
+        out_glb = out_dir / f"{asset_name}_hunyuan3d.glb"
+        hy_code = (
+            f"import os, sys; os.environ['HF_HUB_OFFLINE'] = '1'; sys.path.insert(0, {str(repo)!r}); "  # its loader would also fetch an unused 3.8 GB .ckpt
+            "from PIL import Image; from hy3dgen.shapegen import Hunyuan3DDiTFlowMatchingPipeline; "
+            "pipe = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained('tencent/Hunyuan3D-2mini', subfolder='hunyuan3d-dit-v2-mini', variant='fp16'); "
+            f"img = Image.open({str(img)!r}).convert('RGBA'); mesh = pipe(image=img)[0]; mesh.export({str(out_glb)!r})"
+        )
+        proc = _run_isolated_gpu_job([ai_py, "-c", hy_code], min_free_vram_mb=5200, cwd=repo, timeout_sec=420.0)
+        if proc.returncode != 0 or not out_glb.is_file():
+            raise RuntimeError(f"hunyuan3d failed: {proc.stderr[-600:]}")
+        return {"tier_used": "tier2_hunyuan3d_2mini", "mode_requested": mode, "glb_path": str(out_glb)}
 
-            for space_id, fn_args, api_ep in [
-                ("stabilityai/TripoSR", (True, 0.85, 256), "/run"),
-            ]:
-                try:
-                    client = Client(space_id)
-                    raw_res = client.predict(handle_file(str(img)), *fn_args, api_name=api_ep)
-                    copied_files: List[str] = []
-                    candidates = raw_res if isinstance(raw_res, (list, tuple)) else [raw_res]
-                    for item in candidates:
-                        if isinstance(item, str) and os.path.isfile(item):
-                            dest = out_dir / f"{asset_name}_{Path(item).name}"
-                            shutil.copy2(item, dest)
-                            copied_files.append(str(dest))
-                    return {
-                        "tier_used": f"zerogpu_cloud:{space_id}",
-                        "routing_plan": plan,
-                        "mode_requested": mode,
-                        "files": copied_files or [str(raw_res)],
-                        "output_dir": str(out_dir),
-                        "local_vram_used_mb": 0,
-                        "previous_errors": errors or None,
-                    }
-                except Exception as exc:
-                    errors.append(f"zerogpu({space_id}): {exc}")
+    if chosen == "zerogpu":
+        from gradio_client import Client, handle_file
 
-    if mode == "tier2":
-        raise RuntimeError(f"All requested Tier 2 3D backends failed/blocked: {errors}")
+        space_id = "stabilityai/TripoSR"
+        raw_res = Client(space_id).predict(handle_file(str(img)), True, 0.85, 256, api_name="/run")
+        copied_files: List[str] = []
+        for item in raw_res if isinstance(raw_res, (list, tuple)) else [raw_res]:
+            if isinstance(item, str) and os.path.isfile(item):
+                dest = out_dir / f"{asset_name}_{Path(item).name}"
+                shutil.copy2(item, dest)
+                copied_files.append(str(dest))
+        if not copied_files:
+            raise RuntimeError(f"zerogpu ({space_id}) returned no mesh file: {str(raw_res)[:300]}")
+        return {"tier_used": f"zerogpu_cloud:{space_id}", "mode_requested": mode, "files": copied_files, "output_dir": str(out_dir)}
 
-    # Clean Tier 1 Fallback: generate ready-to-run Blender proxy + rig + FBX exporter script & run headless if bpy/blender exists
     import blender_rig_forge
 
     script_path = out_dir / f"tier1_{asset_name}_{rig_type}.py"
@@ -714,18 +574,17 @@ def image_to_3d(
     b_exec = run_blender_script(script_path)
     return {
         "tier_used": "tier1_blender_proxy_rig",
-        "routing_plan": plan,
+        "placeholder": True,
         "mode_requested": mode,
         "blender_script": str(script_path),
         "fbx_path": str(fbx_out) if fbx_out.is_file() else None,
         "icon_png": str(icon_out) if icon_out.is_file() else None,
         "blender_executed": b_exec.get("executed", False),
         "blender_runner": b_exec.get("kind"),
-        "previous_errors": errors or None,
         "note": (
-            "Auto-executed headless Blender/bpy to generate rigged FBX & 3D icon."
+            "Placeholder body, not a model of the image. Auto-executed headless Blender/bpy to generate rigged FBX & 3D icon."
             if b_exec.get("executed")
-            else "Generated Tier 1 Blender auto-rig + beveled proxy script; run via blender-mcp OR pair with `Roblox_Studio` MCP `generate_mesh`."
+            else "Placeholder body, not a model of the image. Generated the Blender auto-rig + proxy script; run it via blender-mcp, or use `Roblox_Studio` MCP `generate_mesh` for a real mesh."
         ),
     }
 

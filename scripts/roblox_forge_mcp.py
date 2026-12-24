@@ -116,7 +116,7 @@ def forge_generate_sfx(
     pitch_mult: float = 1.0,
     mode: str = "auto",
 ) -> str:
-    """Generate a Roblox-ready SFX audio file (.ogg/.wav/.mp3). Uses Tier 2 Stable Audio Open if ready and mode='auto'|'tier2', else falls back cleanly to Tier 1 procedural synth."""
+    """Generate a Roblox-ready SFX audio file (.ogg/.wav/.mp3). mode='auto'|'tier1' uses the procedural synth; 'tier2' (this PC) and 'colab' use the local-ai-forge skill and need a prompt."""
     res = sfx_forge.generate_sfx(
         output_path=output_path,
         preset=preset or None,
@@ -139,10 +139,11 @@ def forge_image_to_3d(
     mode: str = "auto",
 ) -> str:
     """
-    Convert an image to a 3D mesh with smart Tier 1+2 routing:
-    - quality='fast' or backend='triposr': TripoSR (~1-2s, background/props/batches).
-    - quality='hero' or backend='hunyuan3d': Hunyuan3D-2mini (sharp geometry for bosses/weapons/heroes).
-    - quality='auto': Infers hero vs fast from asset_name & live free GPU VRAM, falling back to Free HF ZeroGPU or Tier 1 Blender Proxy.
+    Convert an image to a 3D mesh with one optional local model; raises with the options when none is ready:
+    - quality='hero' or backend='pixal3d': Pixal3D on this PC. backend='pixal3d-colab': the same on a Colab GPU. quality='fast' or backend='triposr': TripoSR. backend='hunyuan3d': Hunyuan3D-2mini.
+    - quality='auto': whichever of the two is installed.
+    - backend='zerogpu': uploads the image to a public Hugging Face Space; ask the user first.
+    - mode='tier1': a placeholder body, not a model of the image.
     """
     res = ai_local_bridge.image_to_3d(
         image_path=image_path,

@@ -14,7 +14,7 @@ Never upload raw high-poly neural meshes (`50k–200k` tris) straight into Roblo
 | Aesthetic / Asset Type | Recommended Tooling | Poly Budget & Studio Settings |
 | :--- | :--- | :--- |
 | **Stylized Stud / Voxel Games** *(Steal An Egg, Brainrot, Garden style)* | **Tier 1:** Crisp 6-face `Stud` Parts + `Motor6D` / `WeldConstraint` + `CelOutline` (`Highlight`, `DepthMode.Occluded`) | Avoid blurry neural meshes on chunky block characters; `CastShadow = false` on small grass/trim props. |
-| **Hero Organic Bosses, Weapons, Statues** | **Tier 2:** `image-to-3d` (`--quality hero` `Hunyuan3D-2mini` or `--quality fast` `TripoSR`) → **`rig-mesh`** (`blender_rig_forge` auto-decimate or `UniRig`) → `.fbx` | Target **`<= 8,000` tris** (Roblox Studio importer hard limit per mesh is 10,000–20,000 depending on mode). Recalculate normals outward; `global_scale = 0.01`, `-Z` forward, `Y` up. |
+| **Hero Organic Bosses, Weapons, Statues** | **Tier 2:** Studio `generate_mesh`, `views-to-3d` or `image-to-3d` (optional local models) → **`rig-mesh`** (`blender_rig_forge` auto-decimate or `UniRig`) → `.fbx` | Target **`<= 8,000` tris** (Roblox Studio importer hard limit per mesh is 10,000–20,000 depending on mode). Recalculate normals outward; `global_scale = 0.01`, `-Z` forward, `Y` up. |
 | **Props, Folios & Environment Kits** | Shared Blender modular kits / parts + `MaterialVariant`s | **`<= 1,500–2,500` tris** per prop; `CollisionFidelity = Box` or `Hull` (NEVER `PreciseConvexDecomposition` on repeated scenery); `RenderFidelity = Automatic`; `DoubleSided = false`. |
 
 ---

@@ -7,7 +7,7 @@ Each step is cheaper or more reliable than the one below it.
 |---|---|---|
 | 1. Reuse | The place, the user's inventory, their group or the Creator Store already has a fitting asset | Studio MCP `search_asset` (scope `auto`), then `insert_asset` |
 | 2. Generate in Studio | You need a new mesh, texture, material, model, scene, avatar or animation and Studio is connected | Studio MCP `generate_*` tools (below) |
-| 3. Local AI (Tier 2) | Studio generation is unavailable or wrong, you need an offline or batch job, or you need a file (FBX/GLB) to edit | `forge_cli.py image-to-3d`, `rig-mesh`, `text-to-motion`, `sfx --mode tier2` |
+| 3. Local AI (Tier 2) | Studio generation is unavailable or wrong, you need an offline or batch job, or you need a file (FBX/GLB) to edit | `forge_cli.py image-to-3d`, `rig-mesh`, `text-to-motion`, `sfx --mode tier2`, `music` |
 | 4. Build from code (Tier 1) | Stud/voxel style, VFX textures, simple SFX, or everything else failed | Parts + `Motor6D`, `vfx-tex`, `vfx-flipbook`, `vfx-mesh`, `sfx --preset`, `luau-anims` |
 
 ## Step 1: reuse
@@ -39,7 +39,7 @@ Each step is cheaper or more reliable than the one below it.
 
 See `tier2_local_ai_guide.md` and `cli_commands.md`. Typical chains:
 
-- Concept image to rigged creature: `image-to-3d concept.png out/ --quality hero --rig quadruped`.
+- Concept image to rigged creature: `image-to-3d concept.png out/`, then `rig-mesh` with `--rig quadruped`.
 - Any GLB/OBJ/FBX (from Studio, a store or Blender) to rigged FBX: `rig-mesh mesh.glb out/ --rig biped_r15 --max-tris 8000`.
 - Text to humanoid motion: `text-to-motion "heavy club smash" out/Slam.rbxmx`.
 - Get the FBX into Studio: Studio's `rbx-import-asset` skill (Open Cloud upload, then insert), or `forge_cli.py upload --asset-type Model` and `insert_asset`.

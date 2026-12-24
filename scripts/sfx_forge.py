@@ -5,9 +5,8 @@ Part of RobloxForge v2.0 (local zero-credit toolkit).
 
 Modes:
   - tier1 (Zero GPU / Zero Downloads): Pure NumPy + SciPy procedural synth -> normalized WAV/OGG/MP3 via ffmpeg.
-  - tier2 (Local AI, opt-in only): Stable Audio Open 1.0 (diffusers) inside `.venv_ai` (CUDA GPU).
-          Stability AI Community Licence: commercial use OK under USD 1M yearly revenue.
-  - auto  (Default): Tier 1 procedural synth (commercial-safe). Tier 2 runs only with `--mode tier2`.
+  - tier2 / colab (AI, opt-in only): the optional local-ai-forge skill, on this PC or on a Colab GPU.
+  - auto  (Default): Tier 1 procedural synth (commercial-safe). AI runs only with `--mode tier2` or `--mode colab`.
 """
 
 from __future__ import annotations
@@ -219,6 +218,14 @@ def synthesize_preset(preset: str, duration: Optional[float] = None, pitch_mult:
     return wav
 
 
+def _run_ai(jobs: List[Dict[str, Any]], out: Path, mode: str, takes: int, seed: int) -> Dict[str, Any]:
+    import ai_local_bridge
+    import local_ai_forge
+    spec = [{"name": j["name"], "kind": "sfx", "prompt": j["prompt"], "duration": j.get("duration") or 2.0,
+             "takes": takes, "seed": seed} for j in jobs]
+    return local_ai_forge.run(spec, out, "colab" if mode == "colab" else "pc", ai_local_bridge._ai_paths()["base"] / "gpu_slot.lock")
+
+
 def _infer_preset_from_prompt(prompt: str) -> str:
     p = (prompt or "").lower()
     if any(k in p for k in ("slam", "stomp", "smash", "ogre", "club", "quake")):
@@ -265,41 +272,29 @@ def generate_sfx(
     """
     Generate a Roblox-ready audio asset (.ogg / .mp3 / .wav).
     - mode="tier1": Always pure NumPy/SciPy procedural synthesis (+ ffmpeg transcode).
-    - mode="tier2": Requires local Stable Audio Open (diffusers + cached weights) in `.venv_ai`.
-    - mode="auto":  Tier 1 procedural synthesis; Tier 2 is opt-in (GPU minutes, gated weights).
+    - mode="tier2" / "colab": AI model on this PC / on Colab; needs a prompt and the local-ai-forge skill.
+    - mode="auto":  Tier 1 procedural synthesis; AI is opt-in (GPU minutes).
     """
     out = Path(output_path).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     ext = out.suffix.lower() or ".ogg"
 
-    import ai_local_bridge
-
-    status = ai_local_bridge.check_tier2_status()
-    sa_ready = bool(status.get("backends", {}).get("stable_audio", {}).get("ready"))
-
-    used_tier = "tier1_procedural"
-    tier2_note = None
-
-    if mode == "tier2" and not sa_ready:
-        raise RuntimeError(
-            "Tier 2 Stable Audio Open is not ready (diffusers + licence-gated weights). Run `python scripts/forge_cli.py setup-guide` "
-            "or use `--mode auto` / `--mode tier1` for instant procedural SFX."
-        )
-
-    if prompt and mode == "tier2" and sa_ready:
-        try:
-            ai_res = ai_local_bridge.run_tier2_stable_audio(
-                prompt=prompt,
-                output_path=str(out),
-                duration=duration or 2.5,
-            )
-            ai_res["mode_requested"] = mode
-            ai_res["license"] = "Stable Audio Open: Stability AI Community Licence (commercial OK under USD 1M revenue)"
-            return ai_res
-        except Exception as exc:
-            if mode == "tier2":
-                raise
-            tier2_note = f"Tier 2 Stable Audio fallback to Tier 1: {exc}"
+    if mode in ("tier2", "colab"):
+        if not prompt:
+            raise ValueError(f"--mode {mode} needs --prompt")
+        ffmpeg = _find_ffmpeg()
+        if ext != ".wav" and not ffmpeg:
+            raise RuntimeError("ffmpeg not found; use a .wav output path")
+        with tempfile.TemporaryDirectory() as tmp:
+            ai = _run_ai([{"name": "take", "prompt": prompt, "duration": duration or 2.5}], Path(tmp), mode, 1, seed or 1234)
+            src = Path(tmp) / "take_1.wav"
+            if ext == ".wav":
+                shutil.move(src, out)
+            else:
+                codec = ["-c:a", "libvorbis", "-q:a", "6"] if ext == ".ogg" else ["-c:a", "libmp3lame", "-b:a", "192k"]
+                subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(src), *codec, str(out)], check=True)
+        return {"output_path": str(out), "tier_used": ai["models"][0], "mode_requested": mode, "prompt": prompt,
+                "duration_sec": duration or 2.5, "license": "; ".join(ai["licence"].values())}
 
     chosen_preset = preset or (_infer_preset_from_prompt(prompt or "") if prompt else "click")
     samples = synthesize_preset(chosen_preset, duration=duration, pitch_mult=pitch_mult, seed=seed)
@@ -313,7 +308,7 @@ def generate_sfx(
             _write_wav_int16(fallback_wav, samples, SAMPLE_RATE)
             return {
                 "output_path": str(fallback_wav),
-                "tier_used": used_tier,
+                "tier_used": "tier1_procedural",
                 "preset": chosen_preset,
                 "duration_sec": round(len(samples) / SAMPLE_RATE, 3),
                 "note": "ffmpeg not found; wrote lossless .wav instead.",
@@ -335,14 +330,12 @@ def generate_sfx(
 
     res: Dict[str, Any] = {
         "output_path": str(out),
-        "tier_used": used_tier,
+        "tier_used": "tier1_procedural",
         "mode_requested": mode,
         "preset": chosen_preset,
         "duration_sec": round(len(samples) / SAMPLE_RATE, 3),
         "sample_rate": SAMPLE_RATE,
     }
-    if tier2_note:
-        res["note"] = tier2_note
     return res
 
 
@@ -353,11 +346,10 @@ def generate_sfx_batch(jobs_path: str, out_dir: str, takes: int = 3, seed: int =
     jobs file (JSON list): {"name": "ui_click", "kind": "ui", "prompt": "...", "duration": 1.0}
                        or  {"name": "coin", "kind": "pickup", "preset": "coin"}.
     kind (ui|hit|pickup|cry|whoosh|jingle|ambience|music|other) caps the cleaned length.
-    Prompt jobs use Stable Audio Open (one model load, `takes` variations) when mode is tier2;
+    Prompt jobs use the local-ai-forge model (one load, `takes` variations) when mode is tier2 or colab;
     otherwise they fall back to the preset matched from the prompt. Every take is cleaned
     (trim, fade, peak -1 dBFS) and flagged (silent/clipped); index.html is the listening page.
     """
-    import ai_local_bridge
     import sfx_post
 
     jobs = json.loads(Path(jobs_path).read_text(encoding="utf-8-sig"))
@@ -365,24 +357,20 @@ def generate_sfx_batch(jobs_path: str, out_dir: str, takes: int = 3, seed: int =
     out.mkdir(parents=True, exist_ok=True)
     report: Dict[str, Any] = {"items": [], "mode": mode, "takes": takes, "seed": seed}
 
-    ai_jobs = [j for j in jobs if j.get("prompt") and not j.get("preset") and mode == "tier2"]
+    ai_jobs = [j for j in jobs if j.get("prompt") and not j.get("preset") and mode in ("tier2", "colab")]
     ai_files: Dict[str, List[str]] = {}
+    ai: Dict[str, Any] = {}
     if ai_jobs:
-        status = ai_local_bridge.check_tier2_status()
-        sa = status.get("backends", {}).get("stable_audio", {})
-        if not sa.get("ready"):
-            raise RuntimeError(f"Tier 2 Stable Audio Open not ready: {sa.get('next_step')}")
-        t0 = time.time()
-        for r in ai_local_bridge.run_tier2_stable_audio_batch(ai_jobs, str(out), takes=takes, seed=seed):
-            ai_files[r["name"]] = r["files"]
-        report["ai_s"] = round(time.time() - t0, 1)
-        report["license_note"] = "Stable Audio Open: Stability AI Community Licence (commercial OK under USD 1M yearly revenue)."
+        ai = _run_ai(ai_jobs, out, mode, takes, seed)
+        ai_files = {j["name"]: [str(out / f"{j['name']}_{k + 1}.wav") for k in range(takes)] for j in ai_jobs}
+        report["ai_minutes"] = ai["minutes"]
+        report["license_note"] = "; ".join(ai["licence"].values())
 
     for j, job in enumerate(jobs):
         name, kind = job["name"], job.get("kind", "other")
         if name in ai_files:
             files = [Path(f) for f in ai_files[name]]
-            source = "stable_audio"
+            source = ai["models"][0]
         else:
             preset = job.get("preset") or _infer_preset_from_prompt(job.get("prompt") or "")
             files = []
@@ -404,17 +392,17 @@ def generate_sfx_batch(jobs_path: str, out_dir: str, takes: int = 3, seed: int =
     page = sfx_post.build_audition_page(out, title=f"Sound audition: {out.name}") if audition else None
     flagged = [t["file"] for it in report["items"] for t in it["takes"] if t["flags"]]
     return {"out_dir": str(out), "sounds": len(jobs), "files": sum(len(i["takes"]) for i in report["items"]),
-            "flagged": flagged, "ai_s": report.get("ai_s"), "page": str(page) if page else None}
+            "flagged": flagged, "ai_minutes": report.get("ai_minutes"), "page": str(page) if page else None}
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Mixed Tier 1/Tier 2 Roblox SFX Generator")
     ap.add_argument("output", help="Output audio path (.ogg, .mp3, or .wav)")
     ap.add_argument("--preset", choices=SFX_PRESETS, default=None)
-    ap.add_argument("--prompt", default=None, help="Text prompt (Tier 2 Stable Audio Open with --mode tier2, else Tier 1 matching synth)")
+    ap.add_argument("--prompt", default=None, help="Text prompt (AI with --mode tier2 or colab, else Tier 1 matching synth)")
     ap.add_argument("--duration", type=float, default=None)
     ap.add_argument("--pitch", type=float, default=1.0)
-    ap.add_argument("--mode", choices=["auto", "tier1", "tier2"], default="auto")
+    ap.add_argument("--mode", choices=["auto", "tier1", "tier2", "colab"], default="auto")
     ap.add_argument("--seed", type=int, default=None)
     args = ap.parse_args()
 

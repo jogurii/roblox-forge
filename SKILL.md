@@ -24,7 +24,7 @@ improvising engine rules. When forge's summaries and a domain skill disagree, th
 - **CLI:** `python <skill-dir>/scripts/forge_cli.py doctor` on a new device. Use the Python that has
   `requirements.txt` installed and **no `-I` flag** (isolated mode hides the packages). Every command
   prints JSON: read it. All 46 commands and their arguments: [references/cli_commands.md](references/cli_commands.md).
-- **ComfyUI Local Visual Hub (`D:\ComfyUI`):** for 2D thumbnails, Reveal Card art, VFX textures, upscaling (`4x-UltraSharp`), and local video gen, use `python <skill-dir>/scripts/comfy_bridge.py status|run <workflow.json> --out <dir> --prompt "..."` (auto-unloads VRAM after every job so it never collides with `E:\RobloxForge_AI` or `kinearc`). Templates live in `D:\ComfyUI\workflows\roblox_forge\` and `D:\ComfyUI\workflows\kinearc\`.
+- **ComfyUI Local Visual Hub:** optional; for 2D thumbnails, Reveal Card art, VFX textures, upscaling (`4x-UltraSharp`), and local video gen, use `python <skill-dir>/scripts/comfy_bridge.py status|run <workflow.json> --out <dir> --prompt "..."` (auto-unloads VRAM after every job so it never collides with other GPU jobs). Bring your own workflow JSON.
 - **Blender:** not needed. The CLI runs Blender headless for rigging, decimation, FBX export and 3D icon
   renders. Use `blender-mcp` only for hand edits in a live Blender window.
 - **Uploads publish to the user's Roblox account.** Confirm before the first upload in a session, and never
@@ -148,7 +148,7 @@ Every rung produces options for the owner, not a final pick (see "The owner pick
    licence-checked free packs (CC0 first). Store and pack assets from many authors rarely match each other.
 2. **Generate in Studio:** `generate_mesh`, `generate_texture`, `generate_material`,
    `generate_procedural_model`, `generate_scene`, `generate_animation`, `generate_avatar` (use `async` for long jobs).
-3. **Local AI (Tier 2):** `image-to-3d`, `rig-mesh` (decimate to `<= 8,000` tris and rig), `text-to-motion`, `sfx-batch --mode tier2` (Stable Audio Open; commercial OK under USD 1M revenue).
+3. **Local AI (Tier 2):** `image-to-3d`, `rig-mesh` (decimate to `<= 8,000` tris and rig), `text-to-motion`, `sfx-batch --mode tier2` and `music` (through the optional `local-ai-forge` skill; `--mode colab` / `--where colab` use a Colab GPU).
 
 **Image-to-3D models (local or Meshy/Tripo)** are for smooth looks, not brick ones; read "When to use this
 route" in the prompt pack before promising likeness. Start from an approved turnaround sheet, not one image
@@ -184,7 +184,7 @@ helpers and an expression system with presets or free parameters), then `brick-r
 Uploads: images go up as type `Image` (the id is the real Image id); `--ids-file` records `name | image id | source`.
 
 ```powershell
-python <skill-dir>/scripts/forge_cli.py image-to-3d concept.png assets/rigs/ --name HeroBoss --quality hero --rig boss_titan
+python <skill-dir>/scripts/forge_cli.py image-to-3d concept.png assets/rigs/ --name HeroBoss
 python <skill-dir>/scripts/forge_cli.py mesh-clean meshy_creature.glb assets/creature/ --name Creature --tris 7000 --colors 6
 # local generators give shape only: bake a 1024 texture from the split views, snapped to the sheet's palette
 python <skill-dir>/scripts/forge_cli.py mesh-clean hunyuan_creature.glb assets/creature/ --name Creature --views-dir sheets/creature_views/ --palette "#F2F2EF,#C8202A,#8C1A22,#1E1E1E"

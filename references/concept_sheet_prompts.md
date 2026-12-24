@@ -75,5 +75,5 @@ reference". Same style, flat colours. Every part whole inside its panel, none cu
 
 ## Where to generate
 
-The owner's image tool, or local ComfyUI through `comfy_bridge.py run` (templates in
-`D:\ComfyUI\workflows\roblox_forge\`). Record the tool and its licence next to the sheet, as for every asset.
+The owner's image tool, or local ComfyUI through `comfy_bridge.py run` with your own
+workflow JSON. Record the tool and its licence next to the sheet, as for every asset.

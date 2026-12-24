@@ -119,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
     p_sfx.add_argument("--prompt", default=None)
     p_sfx.add_argument("--duration", type=float, default=None)
     p_sfx.add_argument("--pitch", type=float, default=1.0)
-    p_sfx.add_argument("--mode", choices=["auto", "tier1", "tier2"], default="auto")
+    p_sfx.add_argument("--mode", choices=["auto", "tier1", "tier2", "colab"], default="auto")
     p_sfx.add_argument("--seed", type=int, default=None)
 
     p_sfxb = sub.add_parser("sfx-batch", help="Render a sound list (JSON) with N takes each, cleaned + flagged, plus a listening page")
@@ -127,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
     p_sfxb.add_argument("out_dir")
     p_sfxb.add_argument("--takes", type=int, default=3)
     p_sfxb.add_argument("--seed", type=int, default=1234)
-    p_sfxb.add_argument("--mode", choices=["auto", "tier1", "tier2"], default="auto")
+    p_sfxb.add_argument("--mode", choices=["auto", "tier1", "tier2", "colab"], default="auto")
 
     p_aud = sub.add_parser("sfx-audition", help="Write index.html listening page (Keep/Maybe/No + notes) for a folder of audio")
     p_aud.add_argument("folder")
@@ -149,11 +149,11 @@ def main(argv: list[str] | None = None) -> int:
     p_brd.add_argument("out_dir")
     p_brd.add_argument("--base", default=".")
 
-    p_mus = sub.add_parser("music", help="Original instrumental music with local ACE-Step 1.5 (MIT); N takes per job + listening page")
+    p_mus = sub.add_parser("music", help="Original instrumental music with ACE Music (local-ai-forge skill); N takes per job + listening page")
     p_mus.add_argument("jobs")
     p_mus.add_argument("out_dir")
     p_mus.add_argument("--takes", type=int, default=2)
-    p_mus.add_argument("--steps", type=int, default=8)
+    p_mus.add_argument("--where", choices=["pc", "colab"], default="pc")
     p_mus.add_argument("--seed", type=int, default=1234)
 
     p_vb = sub.add_parser("voice-babble", help="Cozy vowel-blip NPC voice for a line of text (made in code, any language)")
@@ -197,14 +197,15 @@ def main(argv: list[str] | None = None) -> int:
     p_lib.add_argument("--limit", type=int, default=60)
     p_lib.add_argument("--rebuild", action="store_true")
 
-    p_3d = sub.add_parser("image-to-3d", help="Image-to-3D Mesh with smart TripoSR/Hunyuan3D-2/ZeroGPU/Tier-1 routing")
+    p_3d = sub.add_parser("image-to-3d", help="Image to 3D mesh with one optional local model; stops with the options when none is ready")
     p_3d.add_argument("image")
     p_3d.add_argument("output_dir")
     p_3d.add_argument("--name", default="GeneratedModel")
     p_3d.add_argument("--rig", choices=blender_rig_forge.RIG_PRESETS, default="biped_r15")
-    p_3d.add_argument("--quality", choices=["auto", "fast", "hero"], default="auto", help="fast=TripoSR (props/batch), hero=Hunyuan3D-2mini (bosses/weapons), auto=infer from name/VRAM")
-    p_3d.add_argument("--backend", choices=["auto", "triposr", "hunyuan3d", "zerogpu"], default="auto")
-    p_3d.add_argument("--mode", choices=["auto", "tier1", "tier2"], default="auto")
+    p_3d.add_argument("--quality", choices=["auto", "fast", "hero"], default="auto", help="fast=TripoSR, hero=Pixal3D, auto=Pixal3D when it is ready, else whichever is installed")
+    p_3d.add_argument("--backend", choices=["auto", "pixal3d", "pixal3d-colab", "triposr", "hunyuan3d", "zerogpu"], default="auto", help="pixal3d and pixal3d-colab use the optional local-ai-forge skill; zerogpu uploads the image to a public Hugging Face Space")
+    p_3d.add_argument("--faces", type=int, default=8000, help="Pixal3D only: triangles in the finished mesh")
+    p_3d.add_argument("--mode", choices=["auto", "tier1", "tier2"], default="auto", help="tier1 makes a placeholder body only")
 
     p_br = sub.add_parser("brick-render", help="Render a brick creature spec from front/left/back/top/3-4 for checking")
     p_br.add_argument("spec")
@@ -493,8 +494,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(sfx_layer.board(spec, args.out_dir, Path(args.base)), indent=1))
     elif args.cmd == "music":
         import music_forge
-        print(json.dumps(music_forge.generate(args.jobs, args.out_dir, takes=args.takes, steps=args.steps,
-                                              seed=args.seed), indent=1))
+        print(json.dumps(music_forge.generate(args.jobs, args.out_dir, takes=args.takes, seed=args.seed, where=args.where), indent=1))
     elif args.cmd == "voice-babble":
         import voice_forge
         print(json.dumps(voice_forge.babble_to_file(args.text, args.output, f0=args.f0, speed=args.speed,
@@ -533,6 +533,7 @@ def main(argv: list[str] | None = None) -> int:
             rig_type=args.rig,
             quality=args.quality,
             backend=args.backend,
+            faces=args.faces,
         )
         print(json.dumps(res, indent=2))
     elif args.cmd == "brick-render":
