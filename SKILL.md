@@ -212,8 +212,7 @@ Bring FBX files into Studio with Studio's `rbx-import-asset` skill, or `upload -
 
 ### Phase 5: Feel, VFX and audio
 - Effects code: `roblox-animation-vfx`; impact feel: `game-feel`; mix: `roblox-audio`.
-- Sound set: follow [references/audio_workflow.md](references/audio_workflow.md) (palette and key first,
-  `sfx-batch` takes with clean-up and a listening page, owner picks, licence per file, then upload).
+- Sound set & music: follow the Audio Sourcing Ladder in [references/audio_workflow.md](references/audio_workflow.md) (palette, key and signature motif first; VST3 `Surge XT` + `pedalboard` + audited dry one-shots for BGM, motifs and harmonic UI/reward SFX; real recordings/CC0/AI foley for physical sounds; audition page, licence per file, upload, and real-time mid carving on the Roblox Audio API).
 - **Multimodal Audio Self-Listen Gate:** before putting generated SFX, BGM, or voice takes on `active-board.html` (or uploading to Studio), listen to the candidate WAV/OGG files directly via multimodal `read_file` (or `gemini-api-cli` when audio reading is unavailable in the host) and reject any take with clipped tails, hiss/noise-suppression artifacts, dead silence, or an off-family vibe. Only clean, vetted takes reach the owner's board.
 - Forge adds auras, mutations and multi-beat abilities ([references/vfx_auras_and_abilities.md](references/vfx_auras_and_abilities.md)),
   the `ForgeVFX` controller (`vfx-luau`) and `ForgePacing` (`pacing-luau`: screen veils, bobbing, sway, ambience).

@@ -10,6 +10,8 @@ Each step is cheaper or more reliable than the one below it.
 | 3. Local AI (Tier 2) | Studio generation is unavailable or wrong, you need an offline or batch job, or you need a file (FBX/GLB) to edit | `forge_cli.py image-to-3d`, `rig-mesh`, `text-to-motion`, `sfx --mode tier2`, `music` |
 | 4. Build from code (Tier 1) | Stud/voxel style, VFX textures, simple SFX, or everything else failed | Parts + `Motor6D`, `vfx-tex`, `vfx-flipbook`, `vfx-mesh`, `sfx --preset`, `luau-anims` |
 
+For **audio and music**, use the dedicated Audio Sourcing Ladder in `references/audio_workflow.md` (VST3 `Surge XT` + `pedalboard` + dry one-shots for BGM/motifs/harmonic UI, recordings/CC0/AI foley for physical sounds).
+
 ## Step 1: reuse
 
 - `search_asset` with `scope: "auto"` checks the universe, its group, the user's inventory, then the Creator Store.

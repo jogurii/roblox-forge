@@ -57,7 +57,21 @@ python <skill-dir>/scripts/forge_cli.py vfx-mesh slash_crescent assets/vfx/meshe
 
 # 4. Drop-in Aura + Ability + Mutation Luau controller
 python <skill-dir>/scripts/forge_cli.py vfx-luau --out ./src/ReplicatedStorage/Modules/ForgeVFX.luau
+
+# 5. AI Video-to-Flipbook pipeline (Wan 2.2 black-bg clip -> clean Roblox ParticleEmitter sheet)
+python <skill-dir>/scripts/forge_cli.py vfx-first-frame raw_flame.png first_frame.png --size 1024 --scale 0.72
+python <skill-dir>/scripts/forge_cli.py vfx-video-flipbook flame_clip.mp4 assets/vfx/flame_4x4.png --grid 4 --size 1024 --contact preview_sheet.jpg
+python <skill-dir>/scripts/forge_cli.py vfx-grade assets/vfx/flame_4x4.png assets/vfx/flame_4x4_graded.png --element fire --grid 4 --fade-tail 0.25 --cool-tail 0.4
+python <skill-dir>/scripts/forge_cli.py vfx-audit assets/vfx/flame_4x4_graded.png --grid 4
 ```
+
+### VFX Brief Structure & Independent 9-Rubric Review
+Before authoring a hero ability or mutation aura, lock a short VFX brief with:
+- **4-role palette**: `core` (white-hot center), `body` (saturated midtone), `dark` (rim/smoke contrast), `matter` (debris/sparks).
+- **Beats**: frame-numbered timing (`anticipation -> contact [2-5 frames brightest] -> body -> secondary -> dissipation`).
+- **Layer plan**: map each layer to a concrete Roblox primitive (`ParticleEmitter`, `Beam`, `Trail`, `MeshPart`, `Highlight`, `PointLight`) and its exit behavior.
+
+Before shipping, run `vfx-audit` (ensuring `border_cells == []` so no quad edge clips on a `ParticleEmitter`) and judge the Play-mode Studio filmstrip independently with the `vfx-review` skill (9 criteria scored `0-3`: `read`, `timing`, `layering`, `shape_change`, `motion`, `placement`, `tail`, `identity`, `coherence`) without showing the reviewer your recipe or code.
 
 ---
 

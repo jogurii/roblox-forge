@@ -52,15 +52,18 @@ Never upload raw high-poly neural meshes (`50k–200k` tris) straight into Roblo
 
 ---
 
-## 5. Multi-Player Audio Mix (Audio API buses & distance curves)
+## 5. Multi-Player Audio Mix (Audio API buses, mid carving & distance curves)
 
-Build new audio on the Audio API (`AudioPlayer`, `AudioEmitter`, `AudioListener`, `AudioFader`, `Wire`,
-`AudioDeviceOutput`). Roblox discourages `Sound`, `SoundGroup` and `SoundEffect` for new work. Engine rules
+Build new audio on the Audio API (`AudioPlayer`, `AudioEmitter`, `AudioListener`, `AudioEqualizer`, `AudioFader`,
+`Wire`, `AudioDeviceOutput`). Roblox discourages `Sound`, `SoundGroup` and `SoundEffect` for new work. Engine rules
 belong to `roblox-audio` and Studio `get_best_practices` (query "Audio API"); forge adds only these targets.
-- **Buses:** one `AudioFader` per bus (`Music`, `SFX`, `UI`) wired into a `Master` fader, then into
-  `AudioDeviceOutput`. 2D sounds (UI, music): `AudioPlayer` → `Wire` → bus fader. 3D sounds: `AudioPlayer` →
-  `AudioEmitter` on the part; the camera's `AudioListener` → `Wire` → `SFX` fader. Music ducks `-18` to `-24 dB`
-  under big reveals; SFX sits near `-2 dB`. The Settings UI's Music/SFX toggles set the bus faders' `Volume`.
+- **Buses & real-time mid carving:** one `AudioFader` per bus (`Music`, `SFX`, `UI`, `Ambience`) wired into a `Master`
+  fader, then into `AudioDeviceOutput`. 2D sounds (UI, music): `AudioPlayer` → `Wire` → bus fader. 3D sounds:
+  `AudioPlayer` → `AudioEmitter` on the part; the camera's `AudioListener` → `Wire` → `SFX` fader. Place an
+  `AudioEqualizer` before the `Music` fader so reward jingles, cutscenes, and key UI events carve `MidGain` (`-6` to
+  `-10 dB`) while leaving `LowGain` at `0 dB` (full details in `audio_workflow.md` §5); reserve heavy full-bus dips
+  (`-12` to `-18 dB`) only for major reveals or voice cutscenes. SFX sits near `-2 dB`. Settings UI toggles drive the
+  bus faders' `Volume`.
 - **Distance:** give shared world and combat emitters a distance curve (`AudioEmitter:SetDistanceAttenuation`,
   full volume to about 12 studs, silent by about 65) so distant players never clip phone speakers.
 - **Existing games on `Sound`/`SoundGroup`:** keep them working; move a system to the Audio API only when that

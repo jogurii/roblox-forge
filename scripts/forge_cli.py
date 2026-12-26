@@ -34,6 +34,7 @@ import open_cloud_uploader
 import sfx_forge
 import ui_forge
 import vfx_forge
+import vfx_flipbook_tools
 
 
 def run_doctor() -> dict:
@@ -366,6 +367,37 @@ def main(argv: list[str] | None = None) -> int:
     p_vfb.add_argument("--size", type=int, default=1024)
     p_vfb.add_argument("--seed", type=int, default=42)
 
+    p_vvfb = sub.add_parser("vfx-video-flipbook", help="Key a black-background AI video clip into a Roblox ParticleEmitter flipbook sheet")
+    p_vvfb.add_argument("video")
+    p_vvfb.add_argument("output")
+    p_vvfb.add_argument("--grid", type=int, default=4, choices=[2, 4, 8])
+    p_vvfb.add_argument("--size", type=int, default=1024)
+    p_vvfb.add_argument("--start", type=int, default=-1)
+    p_vvfb.add_argument("--end", type=int, default=-1)
+    p_vvfb.add_argument("--floor", type=float, default=0.06)
+    p_vvfb.add_argument("--gain", type=float, default=1.3)
+    p_vvfb.add_argument("--gutter", type=int, default=6)
+    p_vvfb.add_argument("--contact", default=None, help="Optional mid-grey JPG contact sheet preview")
+
+    p_vgrade = sub.add_parser("vfx-grade", help="Density-ramp recolor an elemental flipbook sheet and fade its tail")
+    p_vgrade.add_argument("sheet")
+    p_vgrade.add_argument("output")
+    p_vgrade.add_argument("--element", default="fire", choices=sorted(vfx_flipbook_tools.ELEMENT_RAMPS.keys()))
+    p_vgrade.add_argument("--grid", type=int, default=4, choices=[2, 4, 8])
+    p_vgrade.add_argument("--erode", type=float, default=0.0)
+    p_vgrade.add_argument("--fade-tail", type=float, default=0.25)
+    p_vgrade.add_argument("--cool-tail", type=float, default=0.0)
+
+    p_vaudit = sub.add_parser("vfx-audit", help="Audit a VFX texture or flipbook for border clipping, empty cells, and small-size readability")
+    p_vaudit.add_argument("image")
+    p_vaudit.add_argument("--grid", type=int, default=None, choices=[2, 4, 8])
+
+    p_vff = sub.add_parser("vfx-first-frame", help="Place a generated VFX image on pure black for image-to-video generation")
+    p_vff.add_argument("image")
+    p_vff.add_argument("output")
+    p_vff.add_argument("--size", type=int, default=1024)
+    p_vff.add_argument("--scale", type=float, default=0.72)
+
     p_vmesh = sub.add_parser("vfx-mesh", help="Generate UV-unwrapped 3D VFX Mesh FBX (tornado, slash, shockwave, dome) via headless bpy")
     p_vmesh.add_argument("preset", choices=vfx_forge.VFX_MESH_PRESETS)
     p_vmesh.add_argument("output_dir")
@@ -670,6 +702,20 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(vfx_forge.generate_vfx_texture(args.preset, args.output, size=args.size, seed=args.seed), indent=2))
     elif args.cmd == "vfx-flipbook":
         print(json.dumps(vfx_forge.generate_vfx_flipbook(args.preset, args.output, grid=args.grid, sheet_size=args.size, seed=args.seed), indent=2))
+    elif args.cmd == "vfx-video-flipbook":
+        print(json.dumps(vfx_flipbook_tools.video_to_flipbook(
+            args.video, args.output, grid=args.grid, sheet_size=args.size, start=args.start, end=args.end,
+            floor=args.floor, gain=args.gain, gutter=args.gutter, contact_sheet=args.contact,
+        ), indent=2))
+    elif args.cmd == "vfx-grade":
+        print(json.dumps(vfx_flipbook_tools.grade_flipbook(
+            args.sheet, args.output, element=args.element, grid=args.grid, erode=args.erode,
+            fade_tail=args.fade_tail, cool_tail=args.cool_tail,
+        ), indent=2))
+    elif args.cmd == "vfx-audit":
+        print(json.dumps(vfx_flipbook_tools.audit_vfx_texture(args.image, grid=args.grid), indent=2))
+    elif args.cmd == "vfx-first-frame":
+        print(json.dumps(vfx_flipbook_tools.make_first_frame(args.image, args.output, size=args.size, scale=args.scale), indent=2))
     elif args.cmd == "vfx-mesh":
         print(json.dumps(vfx_forge.build_vfx_mesh(args.preset, args.output_dir, mesh_name=args.name, scale_studs=args.scale), indent=2))
     elif args.cmd == "vfx-luau":
