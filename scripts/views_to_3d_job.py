@@ -42,6 +42,7 @@ def main():
 
     sys.path.insert(0, a.repo)
     import torch
+    from huggingface_hub import snapshot_download
     from hy3dgen.shapegen import Hunyuan3DDiTFlowMatchingPipeline
 
     out = Path(a.out_glb)
@@ -51,8 +52,10 @@ def main():
         if f:
             images[key] = cut_out(Path(f), a.tol)
             images[key].save(out.with_name(f"{out.stem}_input_{key}.png"))
-    pipe = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained(
-        "tencent/Hunyuan3D-2mv", subfolder="hunyuan3d-dit-v2-mv", variant="fp16")
+    # Its own loader fetches the whole folder, which holds the same 4.9 GB weights twice.
+    sub = "hunyuan3d-dit-v2-mv"
+    weights = snapshot_download("tencent/Hunyuan3D-2mv", allow_patterns=[f"{sub}/config.yaml", f"{sub}/model.fp16.safetensors"])
+    pipe = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained(weights, subfolder=sub, variant="fp16")
     mesh = pipe(image=images, num_inference_steps=a.steps, octree_resolution=a.octree, num_chunks=8000,
                 generator=torch.manual_seed(a.seed), output_type="trimesh")[0]
     mesh.export(str(out))
